@@ -1,0 +1,37 @@
+# Human CaV Peptide Toxin Structural Atlas
+
+Interactive 3D atlas of toxin–channel complexes across human CaV1.1–3.3 voltage-gated calcium channels, oriented in a shared membrane frame (z = ±15 Å bilayer).
+
+**Live site:** https://adrishg.github.io/CaV_Toxins_Atlas/
+
+The site is served by GitHub Pages from the `main` branch, root folder. It becomes live after Pages is enabled in the repository settings (Settings → Pages → Deploy from a branch → `main` / `/ (root)`).
+
+## What is inside
+
+- **Overview:** the pipeline, funnel counts and featured structural stories.
+- **3D Explorer:** 3Dmol.js viewer, pose inspector, relational explorer and a filterable table.
+- **Taxonomy:** channel phylogeny and the toxin catalog by animal and fold.
+
+Keyboard: `/` focuses the search box, `Esc` clears it.
+
+## Run locally
+
+Opening `index.html` directly will not work, because the browser blocks the JSON and `.pdb.gz` requests. Serve the folder instead:
+
+```bash
+python3 -m http.server 8766
+```
+
+Then open http://localhost:8766/.
+
+## Data
+
+- `data/atlas_index.json`: pose and catalog metadata.
+- `data/contacts/`: per-pose contact tables.
+- `structures/`: compressed structures (`.pdb.gz`) for the Stage-1 and Stage-2 poses shown on the site.
+
+The full Boltz-2 ensembles are not in this repository. They will be archived on HuggingFace.
+
+## Citation
+
+Manuscript in preparation.

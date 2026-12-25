@@ -1447,7 +1447,7 @@ body.is-compact .header-actions .btn-header {
   appearance: none;
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
-  border-top: 3px solid var(--spot-accent, var(--ink));
+  border-top: 3px solid var(--ink);
   border-radius: var(--radius-lg);
   padding: 16px 18px;
   text-align: left;
@@ -1463,7 +1463,85 @@ body.is-compact .header-actions .btn-header {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
   border-color: var(--border-strong);
-  border-top-color: var(--spot-accent, var(--ink));
+  border-top-color: var(--ink);
+}
+
+/* Subscript V/1/2 in CaV labels: keep it tight, no extra gap */
+sub {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: sub;
+  letter-spacing: 0;
+}
+
+/* Footer */
+.atlas-footer {
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  margin-top: 36px;
+}
+
+.atlas-footer-inner {
+  max-width: 1640px;
+  margin: 0 auto;
+  padding: 22px 24px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.atlas-footer-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.atlas-footer-text {
+  font-size: 12px;
+  color: var(--ink-muted);
+  max-width: 640px;
+  line-height: 1.5;
+}
+
+.atlas-footer-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.atlas-footer-links a {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.atlas-footer-links a:hover {
+  text-decoration: underline;
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 5px;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 680px) {
+  .viewport-toolbar .tool-group {
+    flex-wrap: wrap;
+  }
+  .viewport-toolbar .tool-divider {
+    display: none;
+  }
 }
 
 .ov-spot-top {

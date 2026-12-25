@@ -2377,6 +2377,21 @@
       state.searchQuery = e.target.value || "";
       applyFiltersAndRenderTable();
     });
+
+    // Keyboard: "/" jumps to search, "Esc" clears it (ignored while typing elsewhere)
+    document.addEventListener("keydown", (e) => {
+      const searchEl = document.getElementById("search-input");
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && searchEl.offsetParent !== null) {
+        e.preventDefault();
+        searchEl.scrollIntoView({ block: "center", behavior: "smooth" });
+        searchEl.focus();
+      } else if (e.key === "Escape" && document.activeElement === searchEl && searchEl.value) {
+        searchEl.value = "";
+        state.searchQuery = "";
+        applyFiltersAndRenderTable();
+      }
+    });
     document.getElementById("filter-channel").addEventListener("change", (e) => {
       state.channelFilter = e.target.value;
       applyFiltersAndRenderTable();
