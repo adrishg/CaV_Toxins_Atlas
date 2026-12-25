@@ -299,7 +299,6 @@
   }
 
   function switchView(viewName) {
-    document.body.classList.toggle("is-compact", viewName !== "overview");
     const ov = document.getElementById("view-overview");
     const ex = document.getElementById("view-explorer");
     const tx = document.getElementById("view-taxonomy");
@@ -2347,7 +2346,7 @@
     }
 
     // Top View Switcher (Overview <-> 3D Explorer)
-    document.querySelectorAll(".nav-tab[data-view]").forEach((btn) => {
+    document.querySelectorAll("[data-view]").forEach((btn) => {
       btn.addEventListener("click", () => switchView(btn.getAttribute("data-view")));
     });
     const btnLaunch = document.getElementById("btn-launch-explorer");
@@ -2491,7 +2490,6 @@
     // Downloads & reset
     document.getElementById("btn-download-pdb").addEventListener("click", downloadAlignedPdb);
     document.getElementById("btn-download-csv").addEventListener("click", downloadFilteredCsv);
-    document.getElementById("btn-download-csv-top").addEventListener("click", downloadFilteredCsv);
 
     document.getElementById("btn-reset-all").addEventListener("click", () => {
       state.searchQuery = "";

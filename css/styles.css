@@ -261,71 +261,123 @@ html, body {
   flex-shrink: 0;
 }
 
-/* Compact sticky masthead once the user leaves Overview (Explorer / Taxonomy) */
-body.is-compact .atlas-header {
+/* One site header on every view: slim, sticky, web-style text nav */
+.atlas-header {
   position: sticky;
   top: 0;
   z-index: 60;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(1.4) blur(10px);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--border-light);
 }
 
-body.is-compact .header-inner {
+.header-inner {
+  max-width: 1640px;
+  margin: 0 auto;
+  height: 56px;
+  padding: 0 24px;
   display: flex;
+  align-items: stretch;
+  gap: 32px;
+}
+
+.atlas-brand {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 24px;
-}
-
-body.is-compact .header-top-bar {
-  margin: 0;
-  order: 2;
-}
-
-body.is-compact .header-kicker-left,
-body.is-compact .atlas-logo-mark,
-body.is-compact .atlas-subtitle {
-  display: none;
-}
-
-body.is-compact .header-center {
-  order: 1;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  max-width: none;
-  margin: 0;
+  gap: 8px;
+  align-self: center;
+  background: none;
+  border: 0;
   padding: 0;
-  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  font: inherit;
 }
 
-body.is-compact .atlas-title {
-  font-size: 15px;
+.atlas-brand-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
-body.is-compact .view-nav-centered {
-  margin: 0;
+.atlas-brand-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
 }
 
-body.is-compact .header-actions .btn-header {
-  padding: 5px 10px;
+.view-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 22px;
+  margin-left: auto;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.view-nav .nav-tab {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 0;
+  height: 56px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.view-nav .nav-tab:hover {
+  color: var(--ink);
+}
+
+.view-nav .nav-tab.active {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.atlas-header-link {
+  align-self: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+.atlas-header-link:hover {
+  color: var(--ink);
 }
 
 @media (max-width: 680px) {
-  body.is-compact .header-inner {
-    flex-wrap: wrap;
-    padding: 8px 14px;
-    row-gap: 6px;
+  .header-inner {
+    padding: 0 14px;
+    gap: 14px;
   }
 
-  body.is-compact .header-center {
-    flex-wrap: wrap;
-    gap: 8px 14px;
+  .atlas-brand-name,
+  .atlas-brand-tag,
+  .atlas-header-link {
+    display: none;
   }
 
-  body.is-compact .atlas-title {
-    white-space: normal;
-    font-size: 14px;
+  .view-nav {
+    gap: 14px;
+  }
+
+  .view-nav .nav-tab {
+    font-size: 12.5px;
   }
 }
 
