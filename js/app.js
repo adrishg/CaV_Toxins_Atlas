@@ -751,8 +751,16 @@
       if (state.viewer) state.viewer.removeAllModels();
       state.activePoseId = null;
       history.replaceState(null, "", location.pathname + location.search);
+      // Drop the previous spotlight banner and pose heading so they cannot contradict this toxin
+      clearSpotlightBanner();
+      const toxinLabel = catItem ? catItem.toxin_id + " " + catItem.toxin_name : toxinId;
+      document.getElementById("vp-title").textContent = toxinLabel + " · no complex";
+      document.getElementById("vp-subtitle").textContent = "Not converged in Stage 1";
+      document.getElementById("vp-badges").innerHTML = "";
+      document.getElementById("viewer-legend").innerHTML = "";
+      document.getElementById("vp-swatch").style.background = (catItem && catItem.hex_code) || "#721f81";
       showViewerEmpty(
-        (catItem ? catItem.toxin_id + " " + catItem.toxin_name : toxinId) + ": no 3D complex yet",
+        toxinLabel + ": no 3D complex yet",
         "This toxin has not converged in Stage 1, so there is no structure to show. Its curated details are in the inspector."
       );
       renderUnconvergedInspector(catItem);
@@ -1669,6 +1677,7 @@
     document.getElementById("m-isc-note").textContent = catItem.status_tier;
 
     renderSequenceTiles(catItem, null);
+    renderInspectorReferences(catItem);
 
     const kvRows = [
       ["Catalog Status", escapeHtml(catItem.status_tier)],
@@ -1685,7 +1694,7 @@
 
     document.getElementById("contacts-section-title").textContent = "Residue Contact Network (< 4.5 Å)";
     document.getElementById("insp-contacts-container").innerHTML =
-      '<div class="empty-notice">No converged 3D complex structure in the Dec 7-8 pre-maintenance freeze (' +
+      '<div class="empty-notice">No converged 3D complex structure in the current Stage 1 set (' +
       escapeHtml(catItem.status_tier) +
       ").</div>";
   }
