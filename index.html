@@ -10,7 +10,7 @@
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#18181b" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='11.5' fill='none' stroke='%2318181b' stroke-width='1.6' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='14' cy='14' r='5' fill='%23721f81' fill-opacity='0.25' stroke='%23721f81' stroke-width='1.5'/%3E%3Ccircle cx='21' cy='9' r='2.6' fill='%230D6E7A'/%3E%3Ccircle cx='8' cy='19' r='2.2' fill='%23f1605d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=20261226c" />
+  <link rel="stylesheet" href="css/styles.css?v=20261226f" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -27,14 +27,16 @@
         <button type="button" class="nav-tab active" id="nav-tab-overview" data-view="overview">Overview</button>
         <button type="button" class="nav-tab" id="nav-tab-explorer" data-view="explorer">3D Explorer</button>
         <button type="button" class="nav-tab" id="nav-tab-taxonomy" data-view="taxonomy">Taxonomy</button>
-        <a class="nav-ext" href="https://github.com/adrishg/CaV_Toxins_Atlas" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
-        <span class="nav-ext nav-soon" title="Full multi-seed ensembles: link coming soon" aria-disabled="true">Hugging Face <small>soon</small></span>
       </nav>
 
-      <div class="global-search" role="search">
-        <input type="search" id="global-search" class="global-search-input" placeholder="Search toxins, channels" aria-label="Search toxins, channels and complexes" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="global-search-results" aria-expanded="false" />
-        <kbd class="global-search-kbd" aria-hidden="true">/</kbd>
-        <div id="global-search-results" class="global-search-results" role="listbox" aria-label="Search results" hidden></div>
+      <div class="header-tools">
+        <a class="header-ext" href="https://github.com/adrishg/CaV_Toxins_Atlas" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+        <span class="header-ext header-soon" title="Hugging Face link coming soon" aria-disabled="true">Hugging Face</span>
+        <div class="global-search" role="search">
+          <input type="search" id="global-search" class="global-search-input" placeholder="Search toxins" aria-label="Search toxins, channels and complexes" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="global-search-results" aria-expanded="false" />
+          <kbd class="global-search-kbd" aria-hidden="true">/</kbd>
+          <div id="global-search-results" class="global-search-results" role="listbox" aria-label="Search results" hidden></div>
+        </div>
       </div>
     </div>
   </header>

@@ -2753,65 +2753,69 @@ kbd {
 }
 
 /* ========================================================================= */
-/* Header v3: brand left, views and links centred, search right               */
+/* Header v4: brand left, views centred, small links and search right          */
 /* ========================================================================= */
 .atlas-header .header-inner {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 220px;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  column-gap: 20px;
+  column-gap: 12px;
   height: 56px;
-  padding: 0 24px;
+  padding: 0 18px;
+}
+
+.atlas-header .atlas-brand {
+  justify-self: start;
 }
 
 .atlas-header .view-nav {
   justify-self: center;
-  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 24px;
   margin: 0;
 }
 
-.atlas-header .nav-ext {
+.atlas-header .header-tools {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.atlas-header .header-ext {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 56px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-  white-space: nowrap;
-  transition: color 0.12s ease;
-}
-
-.atlas-header a.nav-ext:hover {
-  color: var(--ink);
-}
-
-.atlas-header .nav-soon {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.atlas-header .nav-soon small {
-  font-size: 10px;
-  font-weight: 600;
+  height: 26px;
+  padding: 0 9px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.atlas-header a.header-ext:hover {
+  border-color: var(--ink);
+}
+
+.atlas-header .header-soon {
+  color: var(--ink-muted);
+  border-style: dashed;
+  cursor: default;
 }
 
 .atlas-header .global-search {
-  justify-self: end;
-  width: 220px;
+  width: 140px;
   flex: none;
 }
 
 .atlas-header .global-search-input {
-  height: 30px;
+  height: 28px;
   font-size: 12.5px;
 }
 
@@ -2823,22 +2827,30 @@ kbd {
     padding: 8px 14px 10px;
   }
 
+  .atlas-header .atlas-brand {
+    justify-self: start;
+  }
+
   .atlas-header .view-nav {
     justify-self: stretch;
-    justify-content: flex-start;
+    justify-content: center;
     gap: 20px;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  .atlas-header .global-search {
+  .atlas-header .header-tools {
     justify-self: stretch;
-    width: 100%;
+  }
+
+  .atlas-header .global-search {
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
 }
 
 @media (max-width: 680px) {
-  .atlas-header .nav-ext,
   .atlas-header .view-nav .nav-tab {
     height: 44px;
   }
@@ -2850,7 +2862,6 @@ kbd {
   }
 }
 
-/* ========================================================================= */
 /* Overview: framework draft (how the complexes are built)                    */
 /* ========================================================================= */
 .overview-framework {
