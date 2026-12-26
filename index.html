@@ -10,7 +10,7 @@
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#18181b" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='11.5' fill='none' stroke='%2318181b' stroke-width='1.6' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='14' cy='14' r='5' fill='%23721f81' fill-opacity='0.25' stroke='%23721f81' stroke-width='1.5'/%3E%3Ccircle cx='21' cy='9' r='2.6' fill='%230D6E7A'/%3E%3Ccircle cx='8' cy='19' r='2.2' fill='%23f1605d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=20261226f" />
+  <link rel="stylesheet" href="css/styles.css?v=20261226g" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -109,7 +109,7 @@
         <div>
           <p class="framework-draft">Draft · methods to confirm before release</p>
           <h3 class="overview-section-title" id="framework-title">How the complexes are built</h3>
-          <p class="overview-section-sub">From a curated toxin to a refined 3D complex, in four steps. Models that fail a check stay in the atlas, marked as unconverged.</p>
+          <p class="overview-section-sub">From a curated toxin to a refined 3D complex, in six steps. Each step has a rule that can remove a model, and removed models stay visible in gray.</p>
         </div>
         <button type="button" class="framework-try" disabled title="LabNotebook link coming soon">Try it yourself · LabNotebook soon</button>
       </div>
@@ -117,28 +117,55 @@
         <li class="framework-step">
           <div class="framework-kicker">Catalog</div>
           <h4 class="framework-title">Curated toxin</h4>
-          <p class="framework-text">Sequence, disulfide pattern and source for each active toxin.</p>
+          <p class="framework-text">Each active toxin has its mature sequence, its disulfide pattern, and a provenance tag: experimental, by similarity, or model-inferred.</p>
           <div class="framework-stat">205 active toxins</div>
         </li>
         <li class="framework-step">
-          <div class="framework-kicker">Prediction</div>
-          <h4 class="framework-title">Boltz-2 toxin–channel model</h4>
-          <p class="framework-text">Toxin and channel are predicted together, with the disulfide bonds set explicitly, across multiple seeds per pair.</p>
+          <div class="framework-kicker">Toxin template</div>
+          <h4 class="framework-title">Fold the toxin alone first</h4>
+          <p class="framework-text">Chain A is folded by itself in 25 samples. The cleanest monomer, checked for disulfide geometry and pLDDT, becomes the template for complex modeling.</p>
+          <div class="framework-stat">25 monomer folds per toxin</div>
+        </li>
+        <li class="framework-step">
+          <div class="framework-kicker">Boltz-2 complex</div>
+          <h4 class="framework-title">Model toxin and channel together</h4>
+          <p class="framework-text">Chain A (toxin), chain B (channel α1) and chain D (α2δ) are predicted together. Each disulfide is set as an explicit SG–SG bond, each N-glycan as an NAG bond. Ten seeds per pair; the MSA server is called once and reused.</p>
           <div class="framework-stat">534 proposed complexes</div>
         </li>
         <li class="framework-step">
+          <div class="framework-kicker">Filters</div>
+          <h4 class="framework-title">Keep only physical models</h4>
+          <p class="framework-text">A model is removed if the toxin sits on the wrong side of the membrane (z below −15 Å), clashes with the channel or α2δ, or has broken disulfide geometry.</p>
+          <div class="framework-stat">6,424 models screened</div>
+        </li>
+        <li class="framework-step">
           <div class="framework-kicker">Convergence</div>
-          <h4 class="framework-title">Top view, side view, contact heatmaps</h4>
-          <p class="framework-text">Seeds are compared for agreement. A pose that agrees across seeds is dominant; one that splits into two solutions is bimodal.</p>
+          <h4 class="framework-title">Check that the seeds agree</h4>
+          <p class="framework-text">Seeds are clustered at 3.0 Å RMSD. A pose is dominant when at least half the retained seeds (and at least 4) fall in one cluster. A second cluster with at least 3 seeds makes it bimodal, and both poses are kept.</p>
           <div class="framework-stat">151 converged complexes</div>
         </li>
         <li class="framework-step">
           <div class="framework-kicker">Refinement</div>
-          <h4 class="framework-title">FlexPepDock</h4>
-          <p class="framework-text">Converged poses are refined and scored in REU. Toxins that do not converge go through a toxin-first pass.</p>
-          <div class="framework-stat">106 refined complexes</div>
+          <h4 class="framework-title">Rescue the rest, refine the best</h4>
+          <p class="framework-text">Unconverged complexes are re-modeled by cause, such as an α2δ clash or a membrane trap, not resampled blindly. Converged poses are relaxed in OpenMM and docked with Rosetta FlexPepDock; the funnel keeps poses at I_sc ≤ −15 REU and backbone RMSD ≤ 2.0 Å.</p>
+          <div class="framework-stat">106 complexes in Stage 2</div>
         </li>
       </ol>
+
+      <div class="framework-figures">
+        <figure class="framework-fig">
+          <a href="assets/figures/cav12-all-models-audit.png" target="_blank" rel="noopener"><img src="assets/figures/cav12-all-models-audit.png" width="1200" height="520" alt="Top and side view of all CaV1.2 models, with retained models in colour and removed models in gray" loading="lazy" /></a>
+          <figcaption>CaV1.2, all models. 755 of 1,464 are retained; the rest are removed and shown in gray.</figcaption>
+        </figure>
+        <figure class="framework-fig">
+          <a href="assets/figures/cav12-converged-poses.png" target="_blank" rel="noopener"><img src="assets/figures/cav12-converged-poses.png" width="1200" height="520" alt="Top and side view of converged CaV1.2 poses, one dot per pose, with bimodal alternatives as triangles" loading="lazy" /></a>
+          <figcaption>CaV1.2, converged poses. One dot per pose; triangles mark the second pose of bimodal complexes.</figcaption>
+        </figure>
+        <figure class="framework-fig">
+          <a href="assets/figures/convergence-triage-threshold.png" target="_blank" rel="noopener"><img src="assets/figures/convergence-triage-threshold.png" width="1400" height="420" alt="Convergence outcome by channel, and sensitivity of the result to the clustering threshold" loading="lazy" /></a>
+          <figcaption>Left: convergence outcome per channel. Right: how the result changes with the clustering threshold; 3.0 Å is used.</figcaption>
+        </figure>
+      </div>
     </section>
 
     <div class="overview-section-header">
