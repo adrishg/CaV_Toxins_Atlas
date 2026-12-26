@@ -2317,6 +2317,235 @@
     });
   }
 
+  // -------------------------------------------------------------------------
+  // Global header search: channels, toxins and complexes
+  // -------------------------------------------------------------------------
+  const globalSearch = { index: null, items: [], active: -1 };
+  const CHANNEL_FAMILY_HINTS = {
+    Cav1: "L-type CaV1 1.1 1.2 1.3 1.4",
+    Cav2: "P/Q N R CaV2 2.1 2.2 2.3",
+    Cav3: "T-type CaV3 3.1 3.2 3.3",
+  };
+
+  function channelLabel(ch) {
+    return ch.replace("Cav", "CaV");
+  }
+
+  function buildGlobalSearchIndex() {
+    if (globalSearch.index || !state.atlas) return;
+    const poses = state.atlas.poses || [];
+
+    const channels = Object.keys(state.atlas.channel_palette || {}).map((ch) => {
+      const n = poses.filter((p) => p.channel === ch).length;
+      return {
+        type: "channel",
+        id: ch,
+        label: channelLabel(ch),
+        sub: n + " complexes",
+        hay: [ch, channelLabel(ch), CHANNEL_FAMILY_HINTS[ch.slice(0, 4)] || ""].join(" ").toLowerCase(),
+      };
+    });
+
+    const toxins = (state.atlas.catalog || []).map((c) => {
+      const n = (state.posesByToxin.get(c.toxin_id) || []).length;
+      const org = String(c.organism || "").split("(")[0].trim();
+      return {
+        type: "toxin",
+        id: c.toxin_id,
+        label: c.toxin_name || c.toxin_id,
+        sub: [c.toxin_id, org, n ? n + " complexes" : "no converged complex"].filter(Boolean).join(" · "),
+        hay: [c.toxin_id, c.toxin_name, c.aliases, c.organism, c.uniprot, c.family_fold, c.toxin_subfamily, c.scaffold_group]
+          .join(" ")
+          .toLowerCase(),
+      };
+    });
+
+    const complexes = poses.map((p) => ({
+      type: "complex",
+      id: p.pose_id,
+      label:
+        (p.toxin_name || p.toxin_id) +
+        " · " +
+        channelLabel(p.channel) +
+        " · " +
+        (p.is_stage2 ? "Stage 2" : "Stage 1") +
+        (p.cluster_rank > 1 ? " · pose " + p.cluster_rank : ""),
+      sub: [p.toxin_id, p.site_label, p.evidence_tier ? "Tier " + p.evidence_tier : ""]
+        .filter(Boolean)
+        .join(" · "),
+      hay: [p.toxin_id, p.toxin_name, p.channel, channelLabel(p.channel), p.organism, p.scaffold_group, p.site_label]
+        .join(" ")
+        .toLowerCase(),
+    }));
+
+    globalSearch.index = { channels, toxins, complexes };
+  }
+
+  function searchGlobalIndex(query) {
+    buildGlobalSearchIndex();
+    const idx = globalSearch.index;
+    if (!idx) return [];
+    const q = query.trim().toLowerCase();
+    if (!q) return [{ title: "Channels", items: idx.channels }];
+
+    const tokens = q.split(/\s+/);
+    const hits = (list) => list.filter((it) => tokens.every((t) => it.hay.includes(t)));
+    const channels = hits(idx.channels);
+    const toxins = hits(idx.toxins).sort(
+      (a, b) =>
+        Number(b.label.toLowerCase().startsWith(q)) - Number(a.label.toLowerCase().startsWith(q)) ||
+        a.label.localeCompare(b.label)
+    );
+    const complexes = hits(idx.complexes);
+
+    const groups = [];
+    if (channels.length) groups.push({ title: "Channels", items: channels });
+    if (toxins.length) groups.push({ title: "Toxins (" + toxins.length + ")", items: toxins.slice(0, 8) });
+    if (complexes.length) groups.push({ title: "Complexes (" + complexes.length + ")", items: complexes.slice(0, 8) });
+    return groups;
+  }
+
+  function renderGlobalResults(query) {
+    const box = document.getElementById("global-search-results");
+    const input = document.getElementById("global-search");
+    if (!box || !input) return;
+    const groups = searchGlobalIndex(query);
+    globalSearch.items = groups.flatMap((g) => g.items);
+    globalSearch.active = globalSearch.items.length ? 0 : -1;
+
+    if (!groups.length) {
+      box.innerHTML =
+        '<div class="gs-empty">No match for "' +
+        escapeHtml(query.trim()) +
+        '". Try a toxin name, T-number, UniProt ID, or a channel such as Cav2.2.</div>';
+    } else {
+      let i = 0;
+      box.innerHTML = groups
+        .map(
+          (g) =>
+            '<div class="gs-group"><div class="gs-group-title">' +
+            escapeHtml(g.title) +
+            "</div>" +
+            g.items
+              .map((it) => {
+                const idx = i++;
+                return (
+                  '<button type="button" role="option" id="gs-opt-' + idx + '" class="gs-item' +
+                  (idx === globalSearch.active ? " active" : "") +
+                  '" data-idx="' + idx + '" aria-selected="' + (idx === globalSearch.active) + '">' +
+                  '<span class="gs-item-label">' + escapeHtml(it.label) + "</span>" +
+                  '<span class="gs-item-sub">' + escapeHtml(it.sub) + "</span></button>"
+                );
+              })
+              .join("") +
+            "</div>"
+        )
+        .join("");
+    }
+    box.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-activedescendant", globalSearch.active >= 0 ? "gs-opt-" + globalSearch.active : "");
+  }
+
+  function setGlobalActive(next) {
+    const n = globalSearch.items.length;
+    if (!n) return;
+    globalSearch.active = ((next % n) + n) % n;
+    const box = document.getElementById("global-search-results");
+    const input = document.getElementById("global-search");
+    box.querySelectorAll(".gs-item").forEach((el) => {
+      const on = Number(el.getAttribute("data-idx")) === globalSearch.active;
+      el.classList.toggle("active", on);
+      el.setAttribute("aria-selected", String(on));
+      if (on) el.scrollIntoView({ block: "nearest" });
+    });
+    input.setAttribute("aria-activedescendant", "gs-opt-" + globalSearch.active);
+  }
+
+  function closeGlobalResults() {
+    const box = document.getElementById("global-search-results");
+    const input = document.getElementById("global-search");
+    if (box) box.hidden = true;
+    if (input) input.setAttribute("aria-expanded", "false");
+  }
+
+  function openExplorerWith(tier, channel) {
+    state.searchQuery = "";
+    state.channelFilter = channel || "ALL";
+    state.siteFilter = "ALL";
+    state.scaffoldFilter = "ALL";
+    state.animalFilter = "ALL";
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v;
+    };
+    setVal("search-input", "");
+    setVal("filter-channel", state.channelFilter);
+    setVal("filter-site", "ALL");
+    setVal("filter-scaffold", "ALL");
+    setVal("filter-animal", "ALL");
+    switchView("explorer");
+    setTierFilter(tier);
+  }
+
+  async function activateGlobalItem(item) {
+    if (!item) return;
+    const input = document.getElementById("global-search");
+    if (input) {
+      input.value = "";
+      input.blur();
+    }
+    closeGlobalResults();
+    if (item.type === "channel") {
+      openExplorerWith("stage1", item.id);
+    } else if (item.type === "toxin") {
+      openExplorerWith("catalog", "ALL");
+      await selectCatalogToxin(item.id);
+    } else {
+      openExplorerWith("stage1", "ALL");
+      await selectPose(item.id);
+    }
+    document.querySelector(".viewer-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function setupGlobalSearch() {
+    const input = document.getElementById("global-search");
+    const box = document.getElementById("global-search-results");
+    if (!input || !box) return;
+
+    input.addEventListener("focus", () => renderGlobalResults(input.value));
+    input.addEventListener("input", () => renderGlobalResults(input.value));
+    input.addEventListener("blur", () => closeGlobalResults());
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (box.hidden) renderGlobalResults(input.value);
+        setGlobalActive(globalSearch.active + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setGlobalActive(globalSearch.active - 1);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        activateGlobalItem(globalSearch.items[globalSearch.active]);
+      } else if (e.key === "Escape") {
+        if (input.value) {
+          input.value = "";
+          renderGlobalResults("");
+        } else {
+          closeGlobalResults();
+          input.blur();
+        }
+      }
+    });
+    // mousedown keeps focus in the input so the blur handler does not close the list first
+    box.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest(".gs-item");
+      if (!btn) return;
+      e.preventDefault();
+      activateGlobalItem(globalSearch.items[Number(btn.getAttribute("data-idx"))]);
+    });
+  }
+
   function bindEvents() {
     // Snapshot PNG and shareable deep link
     const btnSnap = document.getElementById("btn-snapshot");
@@ -2377,14 +2606,17 @@
       applyFiltersAndRenderTable();
     });
 
-    // Keyboard: "/" jumps to search, "Esc" clears it (ignored while typing elsewhere)
+    // Header search; "/" jumps to it from anywhere (ignored while typing elsewhere)
+    setupGlobalSearch();
     document.addEventListener("keydown", (e) => {
+      const gEl = document.getElementById("global-search");
       const searchEl = document.getElementById("search-input");
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && searchEl.offsetParent !== null) {
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && gEl) {
         e.preventDefault();
-        searchEl.scrollIntoView({ block: "center", behavior: "smooth" });
-        searchEl.focus();
+        gEl.focus();
+        gEl.select();
+        renderGlobalResults(gEl.value);
       } else if (e.key === "Escape" && document.activeElement === searchEl && searchEl.value) {
         searchEl.value = "";
         state.searchQuery = "";
