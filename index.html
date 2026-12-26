@@ -10,7 +10,7 @@
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#18181b" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='11.5' fill='none' stroke='%2318181b' stroke-width='1.6' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='14' cy='14' r='5' fill='%23721f81' fill-opacity='0.25' stroke='%23721f81' stroke-width='1.5'/%3E%3Ccircle cx='21' cy='9' r='2.6' fill='%230D6E7A'/%3E%3Ccircle cx='8' cy='19' r='2.2' fill='%23f1605d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=20261225d" />
+  <link rel="stylesheet" href="css/styles.css?v=20261225f" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -18,12 +18,7 @@
   <header class="atlas-header">
     <div class="header-inner">
       <button type="button" class="atlas-brand" data-view="overview" aria-label="Go to Overview">
-        <svg width="20" height="20" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-          <circle cx="14" cy="14" r="11.5" stroke="#18181b" stroke-width="1.6" stroke-dasharray="3 2.5"/>
-          <circle cx="14" cy="14" r="5" fill="#721f81" fill-opacity="0.2" stroke="#721f81" stroke-width="1.6"/>
-          <circle cx="21" cy="9" r="2.6" fill="#0D6E7A"/>
-          <circle cx="8" cy="19" r="2.2" fill="#f1605d"/>
-        </svg>
+        <img class="atlas-brand-logo" src="assets/cav12-cas-logo.svg" width="46" height="34" alt="" aria-hidden="true" />
         <span class="atlas-brand-name">CaV Toxin Atlas</span>
         <span class="atlas-brand-tag">Preview</span>
       </button>
@@ -49,6 +44,7 @@
   <!-- ===================================================================== -->
   <section id="view-overview" class="overview-container">
     <div class="overview-hero card">
+      <div class="overview-hero-grid">
       <div class="overview-hero-body">
         <div class="overview-eyebrow">Human Ca<sub>V</sub>1.1–3.3 × Curated Venom Peptide Atlas</div>
         <h2 class="overview-heading">
@@ -64,35 +60,40 @@
             Open Interactive 3D Explorer &rarr;
           </button>
           <div class="overview-palette-legend">
-            <span class="pal-chip"><i class="hud-dot" style="background:#3B66B2;"></i>Ca<sub>V</sub>1</span>
-            <span class="pal-chip"><i class="hud-dot" style="background:#0D6E7A;"></i>Ca<sub>V</sub>2</span>
-            <span class="pal-chip"><i class="hud-dot" style="background:#1A7A58;"></i>Ca<sub>V</sub>3</span>
-            <span class="pal-chip"><i class="hud-dot" style="background:#721f81;"></i>Toxin (Pastel-Magma)</span>
+            <span class="pal-chip"><i class="hud-dot" style="background:#3B66B2;"></i>CaV1 family</span>
+            <span class="pal-chip"><i class="hud-dot" style="background:#0D6E7A;"></i>CaV2 family</span>
+            <span class="pal-chip"><i class="hud-dot" style="background:#1A7A58;"></i>CaV3 family</span>
+            <span class="pal-chip"><i class="hud-dot" style="background:#721f81;"></i>Toxin</span>
           </div>
         </div>
       </div>
 
+      <figure class="overview-hero-art">
+        <img src="assets/cav12-cas-logo.svg" width="1500" height="1049" alt="Line drawing of a CaV1.2 calcium channel with a toxin bound to its outer pore" loading="lazy" />
+      </figure>
+      </div>
+
       <div class="overview-funnel-grid">
         <button type="button" class="funnel-step" data-ov-tier="catalog">
-          <div class="funnel-num">01 · CATALOG</div>
+          <div class="funnel-num">Catalog</div>
           <div class="funnel-title">Curated Active Toxins</div>
           <div class="funnel-stat">205 active toxins</div>
           <div class="funnel-desc">145 mammalian · 39 insect · 21 held · 99.5% SS · 31.7% PTMs</div>
         </button>
         <div class="funnel-step funnel-static">
-          <div class="funnel-num">02 · BOLTZ-2 (HUGGINGFACE)</div>
+          <div class="funnel-num">Boltz-2 · HuggingFace</div>
           <div class="funnel-title">Proposed Complex Models</div>
           <div class="funnel-stat">534 complexes</div>
           <div class="funnel-desc">159 unique toxins (154 active) · full multi-seed ensembles on HuggingFace</div>
         </div>
         <button type="button" class="funnel-step" data-ov-tier="stage1">
-          <div class="funnel-num">03 · STAGE 1 (IN 3D EXPLORER)</div>
+          <div class="funnel-num">Stage 1 · 3D Explorer</div>
           <div class="funnel-title">Boltz-2 Converged</div>
           <div class="funnel-stat">151 complexes · 158 representatives</div>
           <div class="funnel-desc">140 dominant + 11 bimodal · disulfide, topology &amp; clash QC</div>
         </button>
         <button type="button" class="funnel-step" data-ov-tier="stage2">
-          <div class="funnel-num">04 · STAGE 2 (IN 3D EXPLORER)</div>
+          <div class="funnel-num">Stage 2 · 3D Explorer</div>
           <div class="funnel-title">FlexPepDock Refined</div>
           <div class="funnel-stat">106 complexes · 112 poses</div>
           <div class="funnel-desc">76 strong (&le; -40.0 REU) · 66 unique toxins (64 active)</div>
