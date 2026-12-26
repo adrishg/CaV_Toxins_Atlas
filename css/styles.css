@@ -2751,3 +2751,215 @@ kbd {
     display: none;
   }
 }
+
+/* ========================================================================= */
+/* Header v3: brand left, views and links centred, search right               */
+/* ========================================================================= */
+.atlas-header .header-inner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 220px;
+  align-items: center;
+  column-gap: 20px;
+  height: 56px;
+  padding: 0 24px;
+}
+
+.atlas-header .view-nav {
+  justify-self: center;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 0;
+}
+
+.atlas-header .nav-ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+
+.atlas-header a.nav-ext:hover {
+  color: var(--ink);
+}
+
+.atlas-header .nav-soon {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.atlas-header .nav-soon small {
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.atlas-header .global-search {
+  justify-self: end;
+  width: 220px;
+  flex: none;
+}
+
+.atlas-header .global-search-input {
+  height: 30px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 900px) {
+  .atlas-header .header-inner {
+    grid-template-columns: 1fr;
+    row-gap: 6px;
+    height: auto;
+    padding: 8px 14px 10px;
+  }
+
+  .atlas-header .view-nav {
+    justify-self: stretch;
+    justify-content: flex-start;
+    gap: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .atlas-header .global-search {
+    justify-self: stretch;
+    width: 100%;
+  }
+}
+
+@media (max-width: 680px) {
+  .atlas-header .nav-ext,
+  .atlas-header .view-nav .nav-tab {
+    height: 44px;
+  }
+
+  .atlas-header .atlas-brand-name {
+    display: inline;
+    font-size: 15px;
+    font-weight: 600;
+  }
+}
+
+/* ========================================================================= */
+/* Overview: framework draft (how the complexes are built)                    */
+/* ========================================================================= */
+.overview-framework {
+  margin: 40px 0 0;
+}
+
+.framework-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+}
+
+.framework-draft {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.framework-try {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: not-allowed;
+}
+
+.framework-steps {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--border-light);
+}
+
+.framework-step {
+  padding: 18px 20px 0 0;
+}
+
+.framework-step + .framework-step {
+  padding-left: 20px;
+  border-left: 1px solid var(--border-light);
+}
+
+.framework-kicker {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.framework-step .framework-title {
+  margin: 6px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.framework-text {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.framework-stat {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .framework-steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .framework-step:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .framework-step:nth-child(n + 3) {
+    border-top: 1px solid var(--border-light);
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .framework-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .framework-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .framework-step,
+  .framework-step + .framework-step {
+    padding: 16px 0 0;
+    border-left: 0;
+  }
+
+  .framework-step + .framework-step {
+    margin-top: 16px;
+    border-top: 1px solid var(--border-light);
+  }
+}

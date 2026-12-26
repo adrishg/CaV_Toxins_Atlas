@@ -10,7 +10,7 @@
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#18181b" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='11.5' fill='none' stroke='%2318181b' stroke-width='1.6' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='14' cy='14' r='5' fill='%23721f81' fill-opacity='0.25' stroke='%23721f81' stroke-width='1.5'/%3E%3Ccircle cx='21' cy='9' r='2.6' fill='%230D6E7A'/%3E%3Ccircle cx='8' cy='19' r='2.2' fill='%23f1605d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=20261225h" />
+  <link rel="stylesheet" href="css/styles.css?v=20261226c" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -23,19 +23,19 @@
         <span class="atlas-brand-tag">Preview</span>
       </button>
 
-      <div class="global-search" role="search">
-        <input type="search" id="global-search" class="global-search-input" placeholder="Search toxins, channels, complexes" aria-label="Search toxins, channels and complexes" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="global-search-results" aria-expanded="false" />
-        <kbd class="global-search-kbd" aria-hidden="true">/</kbd>
-        <div id="global-search-results" class="global-search-results" role="listbox" aria-label="Search results" hidden></div>
-      </div>
-
       <nav class="view-nav" aria-label="Primary Views">
         <button type="button" class="nav-tab active" id="nav-tab-overview" data-view="overview">Overview</button>
         <button type="button" class="nav-tab" id="nav-tab-explorer" data-view="explorer">3D Explorer</button>
         <button type="button" class="nav-tab" id="nav-tab-taxonomy" data-view="taxonomy">Taxonomy</button>
+        <a class="nav-ext" href="https://github.com/adrishg/CaV_Toxins_Atlas" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+        <span class="nav-ext nav-soon" title="Full multi-seed ensembles: link coming soon" aria-disabled="true">Hugging Face <small>soon</small></span>
       </nav>
 
-      <a class="atlas-header-link" href="https://github.com/adrishg/CaV_Toxins_Atlas" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      <div class="global-search" role="search">
+        <input type="search" id="global-search" class="global-search-input" placeholder="Search toxins, channels" aria-label="Search toxins, channels and complexes" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="global-search-results" aria-expanded="false" />
+        <kbd class="global-search-kbd" aria-hidden="true">/</kbd>
+        <div id="global-search-results" class="global-search-results" role="listbox" aria-label="Search results" hidden></div>
+      </div>
     </div>
   </header>
 
@@ -101,6 +101,43 @@
         </button>
       </div>
     </div>
+
+    <section class="overview-framework" aria-labelledby="framework-title">
+      <div class="overview-section-header framework-header">
+        <div>
+          <p class="framework-draft">Draft · methods to confirm before release</p>
+          <h3 class="overview-section-title" id="framework-title">How the complexes are built</h3>
+          <p class="overview-section-sub">From a curated toxin to a refined 3D complex, in four steps. Models that fail a check stay in the atlas, marked as unconverged.</p>
+        </div>
+        <button type="button" class="framework-try" disabled title="LabNotebook link coming soon">Try it yourself · LabNotebook soon</button>
+      </div>
+      <ol class="framework-steps">
+        <li class="framework-step">
+          <div class="framework-kicker">Catalog</div>
+          <h4 class="framework-title">Curated toxin</h4>
+          <p class="framework-text">Sequence, disulfide pattern and source for each active toxin.</p>
+          <div class="framework-stat">205 active toxins</div>
+        </li>
+        <li class="framework-step">
+          <div class="framework-kicker">Prediction</div>
+          <h4 class="framework-title">Boltz-2 toxin–channel model</h4>
+          <p class="framework-text">Toxin and channel are predicted together, with the disulfide bonds set explicitly, across multiple seeds per pair.</p>
+          <div class="framework-stat">534 proposed complexes</div>
+        </li>
+        <li class="framework-step">
+          <div class="framework-kicker">Convergence</div>
+          <h4 class="framework-title">Top view, side view, contact heatmaps</h4>
+          <p class="framework-text">Seeds are compared for agreement. A pose that agrees across seeds is dominant; one that splits into two solutions is bimodal.</p>
+          <div class="framework-stat">151 converged complexes</div>
+        </li>
+        <li class="framework-step">
+          <div class="framework-kicker">Refinement</div>
+          <h4 class="framework-title">FlexPepDock</h4>
+          <p class="framework-text">Converged poses are refined and scored in REU. Toxins that do not converge go through a toxin-first pass.</p>
+          <div class="framework-stat">106 refined complexes</div>
+        </li>
+      </ol>
+    </section>
 
     <div class="overview-section-header">
       <div>
