@@ -10,7 +10,7 @@
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#18181b" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='14' r='11.5' fill='none' stroke='%2318181b' stroke-width='1.6' stroke-dasharray='3 2.5'/%3E%3Ccircle cx='14' cy='14' r='5' fill='%23721f81' fill-opacity='0.25' stroke='%23721f81' stroke-width='1.5'/%3E%3Ccircle cx='21' cy='9' r='2.6' fill='%230D6E7A'/%3E%3Ccircle cx='8' cy='19' r='2.2' fill='%23f1605d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=20261225f" />
+  <link rel="stylesheet" href="css/styles.css?v=20261225h" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -35,7 +35,7 @@
         <button type="button" class="nav-tab" id="nav-tab-taxonomy" data-view="taxonomy">Taxonomy</button>
       </nav>
 
-      <a class="atlas-header-link" href="https://github.com/adrishg/CaV_Toxins_Atlas" target="_blank" rel="noopener">Source</a>
+      <a class="atlas-header-link" href="https://github.com/adrishg/CaV_Toxins_Atlas" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
     </div>
   </header>
 
@@ -59,6 +59,7 @@
           <button type="button" class="btn-launch-primary" id="btn-launch-explorer">
             Open Interactive 3D Explorer &rarr;
           </button>
+          <button type="button" class="btn-ghost" data-view="taxonomy">Browse by channel</button>
           <div class="overview-palette-legend">
             <span class="pal-chip"><i class="hud-dot" style="background:#3B66B2;"></i>CaV1 family</span>
             <span class="pal-chip"><i class="hud-dot" style="background:#0D6E7A;"></i>CaV2 family</span>
@@ -210,6 +211,10 @@
           <div class="viewer-stage-wrap">
             <div id="mol-viewer"></div>
             <div class="viewer-loading" id="viewer-loading">Decompressing 3D coordinates...</div>
+            <div class="viewer-empty" id="viewer-empty" hidden>
+              <strong id="viewer-empty-title">No 3D complex yet</strong>
+              <span id="viewer-empty-text"></span>
+            </div>
             <div class="viewer-hud-legend" id="viewer-legend"></div>
             <div class="viewer-hud-coords" id="viewer-coords">COM: (0.0, 0.0, 0.0) Å</div>
           </div>
@@ -464,6 +469,6 @@
     </div>
   </footer>
 
-  <script src="js/app.js?v=20261225d"></script>
+  <script src="js/app.js?v=20261225e"></script>
 </body>
 </html>

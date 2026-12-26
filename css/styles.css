@@ -646,6 +646,43 @@ html, body {
   display: flex;
 }
 
+.viewer-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+}
+
+.viewer-empty[hidden] {
+  display: none;
+}
+
+.viewer-empty strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.viewer-empty span {
+  font-size: 13px;
+  color: var(--ink-muted);
+  max-width: 46ch;
+  line-height: 1.5;
+}
+
+.table-empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
 .viewer-hud-legend {
   position: absolute;
   left: 12px;
@@ -2532,5 +2569,185 @@ kbd {
   .global-search {
     flex: 1 0 100%;
     order: 3;
+  }
+}
+
+
+/* ========================================================================= */
+/* Polish pass: rounds 1-10 (header, hero, spotlights, explorer, table, tax)  */
+/* ========================================================================= */
+
+/* Round 1 · header: GitHub reads as a real outline button */
+.atlas-header-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  align-self: center;
+}
+
+.atlas-header-link:hover {
+  background: var(--bg-subtle);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* Round 2 · header: search and nav share one visual height and rhythm */
+.global-search {
+  align-self: center;
+  flex: 0 1 360px;
+}
+
+.global-search-input {
+  height: 36px;
+}
+
+.view-nav {
+  align-items: center;
+}
+
+.view-nav .nav-tab {
+  height: 56px;
+  font-weight: 600;
+}
+
+.view-nav .nav-tab,
+.view-nav .nav-tab.active {
+  box-shadow: none;
+  border-radius: 0;
+  background: none;
+}
+
+/* Round 3 · hero: primary and secondary actions with clear weight */
+.btn-ghost {
+  appearance: none;
+  background: var(--bg-surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 9px 16px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-ghost:hover {
+  border-color: var(--ink);
+}
+
+.overview-cta-row {
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.overview-palette-legend {
+  gap: 8px;
+}
+
+/* Round 4 · legend chips: calm, consistent, readable */
+.pal-chip {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  background: var(--bg-surface);
+  padding: 5px 10px;
+}
+
+.pal-chip .hud-dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* Round 5 · funnel strip: stronger numbers, quiet labels */
+.funnel-stat {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.funnel-desc {
+  max-width: 34ch;
+}
+
+.funnel-step:hover .funnel-title {
+  color: var(--ink);
+}
+
+/* Round 6 · spotlight section: sentence-case section header, even rhythm */
+.overview-section-title {
+  font-size: 20px;
+  letter-spacing: -0.015em;
+}
+
+.overview-section-sub {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* Round 7 · explorer spotlight bar: sentence case label, even chips */
+.spotlight-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.spotlight-pill {
+  min-height: 32px;
+}
+
+/* Round 8 · viewer toolbar: one button height across every group */
+.viewport-toolbar .btn-tool,
+.viewport-toolbar .btn-toggle {
+  height: 30px;
+}
+
+.viewport-toolbar .tool-group {
+  gap: 4px;
+}
+
+/* Round 9 · pose table: readable header, quiet rows, clear selected state */
+#atlas-thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-surface);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--border-light);
+}
+
+#atlas-tbody tr:hover td {
+  background: var(--bg-hover);
+}
+
+#atlas-tbody tr.selected td {
+  background: var(--bg-subtle);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+/* Round 10 · taxonomy chips and footer: consistent touch targets and hairlines */
+.rel-chip {
+  min-height: 32px;
+}
+
+.atlas-footer {
+  border-top: 1px solid var(--border-light);
+}
+
+@media (max-width: 680px) {
+  .pal-chip,
+  .btn-ghost,
+  .spotlight-pill {
+    min-height: 40px;
+  }
+
+  .atlas-header-link {
+    display: none;
   }
 }

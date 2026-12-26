@@ -420,6 +420,27 @@
   // Table Filtering, Sorting & Rendering
   // -------------------------------------------------------------------------
 
+  // Search normalisation: "Ca2.2", "CaV2.2", "cav 2.2" and "omega conotoxin" / "ω-conotoxin" all match
+  function normSearch(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/ω/g, "omega")
+      .replace(/α/g, "alpha")
+      .replace(/β/g, "beta")
+      .replace(/µ/g, "mu")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\bca\s*v?\s*(?=\d)/g, "cav")
+      .replace(/[\s\-_·/()\[\],;:]+/g, "");
+  }
+
+  function matchesSearch(hay, query) {
+    const tokens = String(query || "").trim().split(/\s+/).map(normSearch).filter(Boolean);
+    if (!tokens.length) return true;
+    const h = normSearch(hay);
+    return tokens.every((t) => h.includes(t));
+  }
+
   function applyFiltersAndRenderTable() {
     const q = state.searchQuery.trim().toLowerCase();
     const chF = state.channelFilter;
@@ -461,7 +482,7 @@
           ]
             .join(" ")
             .toLowerCase();
-          if (!hay.includes(q)) return false;
+          if (!matchesSearch(hay, q)) return false;
         }
         return true;
       });
@@ -496,7 +517,7 @@
           ]
             .join(" ")
             .toLowerCase();
-          if (!hay.includes(q)) return false;
+          if (!matchesSearch(hay, q)) return false;
         }
         return true;
       });
@@ -523,6 +544,13 @@
 
     state.filteredRows = rows;
     renderTableDOM(isCatalogMode);
+    if (!rows.length) {
+      const tbody = document.getElementById("atlas-tbody");
+      const cols = document.querySelectorAll("#atlas-thead th").length || 10;
+      tbody.innerHTML =
+        '<tr><td class="table-empty" colspan="' + cols + '">No matches for "' +
+        escapeHtml(state.searchQuery.trim()) + '". Clear the search or reset filters to see all rows.</td></tr>';
+    }
   }
 
   function renderTableDOM(isCatalogMode) {
@@ -700,13 +728,33 @@
     await loadPoseScene(poseId, new Set(), "side");
   }
 
+  function showViewerEmpty(title, text) {
+    const box = document.getElementById("viewer-empty");
+    if (!box) return;
+    document.getElementById("viewer-empty-title").textContent = title;
+    document.getElementById("viewer-empty-text").textContent = text;
+    box.hidden = false;
+  }
+
+  function hideViewerEmpty() {
+    const box = document.getElementById("viewer-empty");
+    if (box) box.hidden = true;
+  }
+
   async function selectCatalogToxin(toxinId) {
     state.activeCatalogToxinId = toxinId;
     const catItem = (state.atlas.catalog || []).find((c) => c.toxin_id === toxinId);
     if (catItem && catItem.best_pose_id) {
       await loadPoseScene(catItem.best_pose_id, new Set(), "side");
     } else {
-      // Unconverged or queued catalog toxin: show curated detail inspector and clear/keep notice
+      // No converged 3D complex: clear the stale viewer, explain why, show curated details
+      if (state.viewer) state.viewer.removeAllModels();
+      state.activePoseId = null;
+      history.replaceState(null, "", location.pathname + location.search);
+      showViewerEmpty(
+        (catItem ? catItem.toxin_id + " " + catItem.toxin_name : toxinId) + ": no 3D complex yet",
+        "This toxin has not converged in Stage 1, so there is no structure to show. Its curated details are in the inspector."
+      );
       renderUnconvergedInspector(catItem);
       highlightSelectedTableRow();
     }
@@ -733,6 +781,7 @@
   async function loadPoseScene(primaryPoseId, overlayPoseIdsSet, cameraView) {
     const pose = state.allPosesById.get(primaryPoseId);
     if (!pose) return;
+    hideViewerEmpty();
     history.replaceState(null, "", "#pose=" + encodeURIComponent(primaryPoseId));
 
     const myToken = ++state.renderToken;
@@ -2253,14 +2302,16 @@
           .sort((a, b) => (b.n_stage2_poses - a.n_stage2_poses) || (b.n_stage1_poses - a.n_stage1_poses));
         const renderChip = (c) => {
           const col = c.n_stage1_poses > 0 ? c.hex_code : "#969696";
-          const disabledAttr = c.best_pose_id ? "" : ' disabled title="Unconverged in Stage 1"';
+          const titleAttr = c.best_pose_id ? "" : ' title="No converged 3D complex yet. Opens the curated details."';
           return (
             '<button type="button" class="rel-chip' +
             (c.best_pose_id ? "" : " is-muted") +
+            '" data-tax-toxin="' +
+            escapeHtml(c.toxin_id) +
             '" data-tax-pose="' +
             escapeHtml(c.best_pose_id || "") +
             '"' +
-            disabledAttr +
+            titleAttr +
             ">" +
             '<span class="hud-dot" style="background:' +
             escapeHtml(col) +
@@ -2306,13 +2357,18 @@
       });
     });
 
-    toxContainer.querySelectorAll("[data-tax-pose]").forEach((btn) => {
+    toxContainer.querySelectorAll("[data-tax-toxin]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const pid = btn.getAttribute("data-tax-pose");
-        if (!pid) return;
+        const tid = btn.getAttribute("data-tax-toxin");
         clearSpotlightBanner();
-        switchView("explorer");
-        await selectPose(pid);
+        if (pid) {
+          switchView("explorer");
+          await selectPose(pid);
+        } else {
+          openExplorerWith("catalog", "ALL");
+          await selectCatalogToxin(tid);
+        }
       });
     });
   }
@@ -2388,8 +2444,7 @@
     const q = query.trim().toLowerCase();
     if (!q) return [{ title: "Channels", items: idx.channels }];
 
-    const tokens = q.split(/\s+/);
-    const hits = (list) => list.filter((it) => tokens.every((t) => it.hay.includes(t)));
+    const hits = (list) => list.filter((it) => matchesSearch(it.hay, q));
     const channels = hits(idx.channels);
     const toxins = hits(idx.toxins).sort(
       (a, b) =>
