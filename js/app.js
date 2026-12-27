@@ -37,10 +37,10 @@
   const ALPHA1_NEUTRAL = "#334155";
   const ALPHA2DELTA_HEX = "#A78BFA";
   const DISULFIDE_GOLD = "#F2B705";
-  // Flat, soft look: the channel is a light sand beige, ribbons are flat, and a thin outline separates overlaps.
+  // Soft look: the channel is a light sand beige, ribbons are smooth, and a thin outline separates overlaps.
   const ALPHA1_BEIGE = "#EADFCB";
   const GLYCAN_BLUE = "#3B82F6";
-  const FLAT_RIBBON = { style: "rectangle", arrows: true };
+  const SMOOTH_RIBBON = { style: "oval", arrows: true, smoothen: true };
 
   const state = {
     atlas: null,
@@ -216,7 +216,7 @@
     state.viewer = $3Dmol.createViewer(viewerEl, {
       backgroundColor: "#ffffff",
       antialias: true,
-      cartoonQuality: 8,
+      cartoonQuality: 14,
     });
     state.viewer.setViewStyle({ style: "outline", color: "#5a5144", width: 0.02 });
 
@@ -935,41 +935,41 @@
     pModel.setStyle({}, {}); // clear
 
     const scaffoldColor = ALPHA1_BEIGE;
-    const ribbon = (color, thickness, width, opacity) => ({
-      cartoon: Object.assign({}, FLAT_RIBBON, { color, thickness, width, opacity: opacity == null ? 1.0 : opacity }),
+    const ribbon = (color, thickness, opacity) => ({
+      cartoon: Object.assign({}, SMOOTH_RIBBON, { color, thickness, opacity: opacity == null ? 1.0 : opacity }),
     });
 
     if (state.channelColorMode === "neutral" || !cData || !cData.channel_domain_ranges) {
-      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.2, 1.35));
+      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.34));
     } else if (state.channelColorMode === "domains") {
-      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.2, 1.35));
+      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.34));
       for (const seg of cData.channel_domain_ranges) {
         const col = DOMAIN_COLORS[seg.kind] || scaffoldColor;
         const resRange = [];
         for (let r = seg.start; r <= seg.end; r++) resRange.push(r);
-        pModel.setStyle({ chain: "B", resi: resRange }, ribbon(col, 0.24, 1.45));
+        pModel.setStyle({ chain: "B", resi: resRange }, ribbon(col, 0.38));
       }
     } else if (state.channelColorMode === "repeats") {
-      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.2, 1.35));
+      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.34));
       for (const seg of cData.channel_domain_ranges) {
         const col = REPEAT_COLORS[seg.repeat] || scaffoldColor;
         const resRange = [];
         for (let r = seg.start; r <= seg.end; r++) resRange.push(r);
-        pModel.setStyle({ chain: "B", resi: resRange }, ribbon(col, 0.24, 1.45));
+        pModel.setStyle({ chain: "B", resi: resRange }, ribbon(col, 0.38));
       }
     }
 
     if (state.showA2D) {
-      pModel.setStyle({ chain: "D" }, ribbon(ALPHA2DELTA_HEX, 0.16, 1.2, 0.52));
+      pModel.setStyle({ chain: "D" }, ribbon(ALPHA2DELTA_HEX, 0.26, 0.52));
     } else {
       pModel.setStyle({ chain: "D" }, {});
     }
 
     state.hiddenFragments = hideFloatingFragments(pModel);
 
-    // Glycans (chain G, NAG). A sugar is drawn only when its C1 is bonded to an Asn ND2 in the model
-    // (<= 2.6 A), together with that Asn side chain, so nothing floats free. Sugars on alpha2delta are
-    // hidden with it.
+    // Glycans (chain G, NAG). Each sugar is tied to the Asn it sits on: the Asn side chain is drawn from its
+    // C-alpha, and a link is drawn from ND2 to the sugar C1 (dashed when the model leaves a gap). A sugar with
+    // no Asn within 5 A, or on alpha2delta while alpha2delta is hidden, is not drawn, so nothing floats free.
     const nagAtoms = pModel.selectedAtoms({ chain: "G" });
     if (nagAtoms.length) {
       const asnND2 = pModel.selectedAtoms({ resn: "ASN", atom: "ND2" });
@@ -986,13 +986,24 @@
           const d = Math.hypot(c1.x - n.x, c1.y - n.y, c1.z - n.z);
           if (!best || d < best.d) best = { d, n };
         });
-        if (!best || best.d > 2.6 || (best.n.chain === "D" && !state.showA2D)) return;
+        if (!best || best.d > 5.0 || (best.n.chain === "D" && !state.showA2D)) return;
         pModel.setStyle({ chain: "G", resi }, { stick: { colorfunc: heteroatomColorFunc(GLYCAN_BLUE), radius: 0.17 } });
         pModel.setStyle(
-          { chain: best.n.chain, resi: best.n.resi, atom: ["CB", "CG", "OD1", "ND2"] },
+          { chain: best.n.chain, resi: best.n.resi, atom: ["CA", "CB", "CG", "OD1", "ND2"] },
           { stick: { colorfunc: heteroatomColorFunc("#8C8574"), radius: 0.15 } },
           true
         );
+        viewer.addCylinder({
+          start: { x: best.n.x, y: best.n.y, z: best.n.z },
+          end: { x: c1.x, y: c1.y, z: c1.z },
+          radius: 0.12,
+          color: "#8C8574",
+          fromCap: 1,
+          toCap: 1,
+          dashed: best.d > 2.4,
+          dashLength: 0.25,
+          gapLength: 0.18,
+        });
       });
     }
 
@@ -1015,7 +1026,7 @@
 
     const primaryToxinColor = !hasOverlays || onlyExpOverlay ? pose.hex_code : overlayColorForPose(pose);
 
-    pModel.setStyle({ chain: "A" }, ribbon(primaryToxinColor, 0.32, 1.7));
+    pModel.setStyle({ chain: "A" }, ribbon(primaryToxinColor, 0.42));
     styleDisulfides(pModel, { chain: "A" }, 0.3);
 
     // Clean tag for the primary toxin at its highest-z CA atom
@@ -1082,11 +1093,10 @@
       oModel.setStyle(
         { chain: "A" },
         {
-          cartoon: Object.assign({}, FLAT_RIBBON, {
+          cartoon: Object.assign({}, SMOOTH_RIBBON, {
             color: oColor,
             opacity: 1.0,
-            thickness: oPose.is_exp ? 0.28 : 0.32,
-            width: 1.6,
+            thickness: oPose.is_exp ? 0.38 : 0.42,
           }),
         }
       );
