@@ -2615,6 +2615,186 @@
     document.querySelector(".viewer-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  // ---- Overview: interactive top view of every converged pose ----
+  async function setupTopView() {
+    const stage = document.getElementById("topview-stage");
+    if (!stage) return;
+    let data;
+    try {
+      const resp = await fetch("data/top_view.json");
+      if (!resp.ok) throw new Error(String(resp.status));
+      data = await resp.json();
+    } catch (err) {
+      stage.innerHTML = '<p class="topview-loading">The pose map could not be loaded.</p>';
+      return;
+    }
+    const NS = "http://www.w3.org/2000/svg";
+    const H = data.half;
+    const make = (name, attrs, parent) => {
+      const node = document.createElementNS(NS, name);
+      Object.entries(attrs || {}).forEach(([k, v]) => node.setAttribute(k, v));
+      if (parent) parent.appendChild(node);
+      return node;
+    };
+    const chName = (c) => c.replace(/^Cav/, "CaV");
+    const readout = document.getElementById("topview-readout");
+    const legend = document.getElementById("topview-legend");
+
+    const svg = make("svg", { viewBox: "-96 -94 192 192", role: "img", "aria-label": "Top view of all converged poses" });
+    const clip = make("clipPath", { id: "topview-clip" }, make("defs", {}, svg));
+    make("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H }, clip);
+
+    // grid, silhouette, axes
+    const grid = make("g", { class: "topview-grid" }, svg);
+    for (let v = -H; v <= H; v += 20) {
+      make("line", { x1: v, y1: -H, x2: v, y2: H }, grid);
+      make("line", { x1: -H, y1: v, x2: H, y2: v }, grid);
+    }
+    const sil = make("g", { class: "topview-silhouette", "clip-path": "url(#topview-clip)" }, svg);
+    const silFills = data.silhouette.fills.map((f) => ({
+      base: f.fill,
+      node: make("path", { d: f.d, fill: f.fill, "fill-opacity": 0.82, "fill-rule": "evenodd", class: "sil-fill" }, sil),
+    }));
+    make("path", { d: data.silhouette.lines, class: "contour" }, sil);
+    const axes = make("g", { class: "topview-axes" }, svg);
+    make("line", { x1: -H, y1: 0, x2: H, y2: 0 }, axes);
+    make("line", { x1: 0, y1: -H, x2: 0, y2: H }, axes);
+    make("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H, fill: "none", stroke: "#18181b", "stroke-width": 0.4 }, axes);
+
+    // tick labels (the plot is drawn y-down, so the y labels are negated)
+    const ticks = make("g", { class: "topview-ticks" }, svg);
+    for (let v = -H; v <= H; v += 20) {
+      const tx = make("text", { x: v, y: H + 5, "text-anchor": "middle" }, ticks);
+      tx.textContent = String(v);
+      const ty = make("text", { x: -H - 1.8, y: v + 1.2, "text-anchor": "end" }, ticks);
+      ty.textContent = String(-v);
+    }
+    const xt = make("text", { x: 0, y: H + 9.5, "text-anchor": "middle", class: "topview-axis-title" }, ticks);
+    xt.textContent = "Top view x (Å)";
+    const yt = make("text", { x: -H - 11, y: 0, "text-anchor": "middle", class: "topview-axis-title", transform: `rotate(-90 ${-H - 11} 0)` }, ticks);
+    yt.textContent = "Top view y (Å)";
+
+    // dots
+    const dotsLayer = make("g", { class: "topview-dots" }, svg);
+    const byChannel = {};
+    const dots = [];
+    let active = null;
+    let lastPointer = "mouse";
+
+    const showReadout = (p) => {
+      readout.innerHTML = "";
+      const name = document.createElement("p");
+      name.className = "topview-readout-name";
+      const dot = document.createElement("span");
+      dot.className = "topview-readout-dot";
+      dot.style.background = p.c;
+      name.append(dot, document.createTextNode(p.n));
+      const meta = document.createElement("p");
+      meta.className = "topview-readout-meta";
+      meta.textContent = `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "Stage 2, FlexPepDock refined" : "Stage 1, converged"}`;
+      meta.style.whiteSpace = "pre-line";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "topview-open";
+      btn.textContent = "Open in 3D Explorer";
+      btn.addEventListener("click", () => openPoseFromTopView(p));
+      readout.append(name, meta, btn);
+    };
+    const setActive = (d) => {
+      if (active) active.node.classList.remove("is-active");
+      active = d;
+      d.node.classList.add("is-active");
+      showReadout(d.p);
+    };
+
+    data.poses.forEach((p) => {
+      byChannel[p.ch] = (byChannel[p.ch] || 0) + 1;
+      const color = p.c || "#71717a";
+      const g = make("g", {
+        class: "topview-dot",
+        transform: `translate(${p.x} ${p.y})`,
+        tabindex: 0,
+        role: "link",
+        "aria-label": `${p.n}, ${chName(p.ch)}. Open in the 3D Explorer`,
+      }, dotsLayer);
+      make("circle", { class: "hit", r: 2.4 }, g);
+      if (p.rk === 1) make("circle", { class: "mark", r: 1.5, fill: color }, g);
+      else make("polygon", { class: "mark", points: "0,-2.1 1.9,1.35 -1.9,1.35", fill: color }, g);
+      const d = { p, node: g };
+      dots.push(d);
+      g.addEventListener("pointerdown", (e) => { lastPointer = e.pointerType; });
+      g.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") setActive(d); });
+      g.addEventListener("focus", () => setActive(d));
+      g.addEventListener("click", () => {
+        // on touch screens the first tap only identifies the toxin
+        if (lastPointer === "touch" && active !== d) { setActive(d); return; }
+        openPoseFromTopView(p);
+      });
+      g.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPoseFromTopView(p); }
+      });
+    });
+    stage.innerHTML = "";
+    stage.appendChild(svg);
+
+    // channel selector: nothing selected = every channel, gray map. Select one or more to focus them;
+    // a single channel also tints the map with its muted palette colour.
+    const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const mix = (a, b, t) => {
+      const x = hexToRgb(a), y = hexToRgb(b);
+      return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+    };
+    const shown = new Set();
+    const chips = new Map();
+    let allChip = null;
+    const applyFilter = () => {
+      stage.classList.toggle("is-filtering", shown.size > 0);
+      dots.forEach((d) => d.node.classList.toggle("is-dim", shown.size > 0 && !shown.has(d.p.ch)));
+      const tint = shown.size === 1 ? data.tint[[...shown][0]] : null;
+      silFills.forEach((f, i) => {
+        // the muted channel colour is the darkest band; lighter bands fade toward the gray base
+        const t = 0.25 + 0.75 * (i / Math.max(1, silFills.length - 1));
+        f.node.setAttribute("fill", tint ? mix(f.base, tint, t) : f.base);
+      });
+      chips.forEach((chip, ch) => chip.setAttribute("aria-pressed", shown.has(ch) ? "true" : "false"));
+      allChip.setAttribute("aria-pressed", shown.size === 0 ? "true" : "false");
+    };
+    allChip = document.createElement("button");
+    allChip.type = "button";
+    allChip.className = "topview-chip topview-chip-all";
+    allChip.textContent = "All channels";
+    allChip.addEventListener("click", () => { shown.clear(); applyFilter(); });
+    legend.appendChild(allChip);
+    Object.keys(data.palette).forEach((ch) => {
+      if (!byChannel[ch]) return;
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "topview-chip";
+      const sw = document.createElement("span");
+      sw.className = "sw";
+      sw.style.background = data.palette[ch];
+      const label = document.createElement("span");
+      label.textContent = chName(ch);
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = String(byChannel[ch]);
+      chip.append(sw, label, n);
+      chip.addEventListener("click", () => {
+        if (shown.has(ch)) shown.delete(ch); else shown.add(ch);
+        applyFilter();
+      });
+      chips.set(ch, chip);
+      legend.appendChild(chip);
+    });
+    applyFilter();
+  }
+
+  async function openPoseFromTopView(p) {
+    openExplorerWith(p.s2 ? "stage2" : "stage1", "ALL");
+    await selectPose(p.id);
+    document.querySelector(".viewer-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function setupGlobalSearch() {
     const input = document.getElementById("global-search");
     const box = document.getElementById("global-search-results");
@@ -2715,6 +2895,7 @@
 
     // Header search; "/" jumps to it from anywhere (ignored while typing elsewhere)
     setupGlobalSearch();
+    setupTopView();
     document.addEventListener("keydown", (e) => {
       const gEl = document.getElementById("global-search");
       const searchEl = document.getElementById("search-input");

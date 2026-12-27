@@ -2955,3 +2955,46 @@ kbd {
     gap: 24px;
   }
 }
+
+
+/* ---- Overview: interactive top view of converged poses ---- */
+.overview-topview { margin: 56px 0 8px; }
+.topview-layout { display: grid; grid-template-columns: minmax(0, 640px) minmax(260px, 1fr); gap: 32px; align-items: start; margin-top: 20px; }
+.topview-stage { position: relative; aspect-ratio: 1 / 1; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); }
+.topview-stage svg { display: block; width: 100%; height: 100%; }
+.topview-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-muted); font-size: 14px; }
+.topview-grid line { stroke: #ececee; stroke-width: 0.25; }
+.topview-axes line { stroke: #9a9a9f; stroke-width: 0.35; }
+.topview-ticks text { font-size: 3.4px; fill: var(--ink-muted); }
+.topview-ticks .topview-axis-title { font-size: 3.6px; fill: var(--ink-secondary); }
+.topview-silhouette path.contour { fill: none; stroke: #969696; stroke-width: 0.22; opacity: 0.9; }
+.topview-dot { cursor: pointer; transition: opacity 0.15s ease; outline: none; }
+.topview-dot .mark { stroke: #18181b; stroke-width: 0.35; fill-opacity: 0.95; transition: transform 0.12s ease; transform-box: fill-box; transform-origin: center; }
+.topview-dot:hover .mark, .topview-dot:focus-visible .mark, .topview-dot.is-active .mark { transform: scale(1.7); stroke-width: 0.7; }
+.topview-dot:focus-visible .hit { stroke: #18181b; stroke-width: 0.5; stroke-dasharray: 1 0.8; }
+.topview-dot .hit { fill: transparent; }
+.topview-stage.is-filtering .topview-dot.is-dim { opacity: 0.08; pointer-events: none; }
+.topview-readout { min-height: 132px; padding: 16px 18px; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); }
+.topview-readout-hint { margin: 0; color: var(--ink-muted); font-size: 14px; }
+.topview-readout-name { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; color: var(--ink); }
+.topview-readout-meta { margin: 6px 0 0; font-size: 13px; color: var(--ink-secondary); line-height: 1.5; }
+.topview-open { margin-top: 12px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: var(--accent-dark); border: 1px solid var(--accent-dark); border-radius: 999px; cursor: pointer; }
+.topview-open:hover { background: #3f3f46; }
+.topview-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.topview-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px; font: inherit; font-size: 13px; color: var(--ink); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
+.topview-chip:hover { background: var(--bg-hover); }
+.topview-chip[aria-pressed="true"] { background: var(--accent-dark); color: #fff; border-color: var(--accent-dark); }
+.topview-chip .sw { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #18181b; flex: none; }
+.topview-chip .n { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.topview-chip[aria-pressed="true"] .n { color: #d4d4d8; }
+.topview-note { margin: 16px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-muted); }
+@media (max-width: 900px) {
+  .topview-layout { grid-template-columns: 1fr; gap: 20px; }
+  .topview-stage { max-width: 640px; }
+}
+@media (prefers-reduced-motion: reduce) { .topview-dot, .topview-dot .mark { transition: none; } }
+
+.topview-silhouette .sil-fill { transition: fill 0.3s ease; }
+.topview-readout-dot { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border: 1px solid #18181b; border-radius: 50%; vertical-align: -0.5px; }
+.topview-chip-all { padding: 5px 13px; }
+@media (prefers-reduced-motion: reduce) { .topview-silhouette .sil-fill { transition: none; } }

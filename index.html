@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261226h" />
+  <link rel="stylesheet" href="css/styles.css?v=20261226j" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -105,6 +105,27 @@
         </button>
       </div>
     </div>
+
+    <section class="overview-topview" aria-labelledby="topview-title">
+      <div class="overview-section-header">
+        <div>
+          <h3 class="overview-section-title" id="topview-title">Every converged pose, on one channel</h3>
+          <p class="overview-section-sub">Top view from the extracellular side, with all ten CaV channels aligned. Each dot is one converged pose, in the color assigned to its toxin. Hover to see which toxin it is; click to open it in the 3D Explorer. Pick a channel to focus on it.</p>
+        </div>
+      </div>
+      <div class="topview-layout">
+        <div class="topview-stage" id="topview-stage" aria-label="Interactive top view of converged poses">
+          <p class="topview-loading">Loading poses…</p>
+        </div>
+        <div class="topview-side">
+          <div class="topview-readout" id="topview-readout" aria-live="polite">
+            <p class="topview-readout-hint">Hover or tap a dot to see which toxin it is.</p>
+          </div>
+          <div class="topview-legend" id="topview-legend" role="group" aria-label="Filter by channel"></div>
+          <p class="topview-note">Circles are the dominant pose of a complex. Triangles are the second pose of bimodal complexes. Select one channel to tint the map with its color; select none to see all ten.</p>
+        </div>
+      </div>
+    </section>
 
     <section class="overview-framework" aria-labelledby="framework-title">
       <div class="overview-section-header framework-header">
@@ -537,6 +558,6 @@
     </div>
   </footer>
 
-  <script src="js/app.js?v=20261226d"></script>
+  <script src="js/app.js?v=20261226g"></script>
 </body>
 </html>
