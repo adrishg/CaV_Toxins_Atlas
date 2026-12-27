@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a complex is built · CaV Toxin Atlas (draft)</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
+<style>
+  :root { --ink:#161616; --muted:#6b6b6b; --line:#dcdcdc; --soft:#f5f5f5; --accent:#185FA5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Inter", -apple-system, system-ui, sans-serif; color:var(--ink); background:#fff; }
+  .page { max-width:1270px; margin:0 auto; padding:18px 16px 28px; }
+  h1 { font-size:20px; font-weight:500; margin:0 0 2px; }
+  .sub { font-size:13px; color:var(--muted); margin:0 0 2px; }
+  .draft { font-size:12px; color:var(--muted); margin:0 0 14px; }
+  .grid { position:relative; display:grid; grid-template-columns:repeat(8, minmax(0,1fr)); column-gap:22px; row-gap:44px; }
+  svg.links { position:absolute; left:0; top:0; pointer-events:none; overflow:visible; }
+  svg.links .solid { fill:none; stroke:#7a7a7a; stroke-width:1.1; }
+  svg.links .dash { fill:none; stroke:#7a7a7a; stroke-width:1.1; stroke-dasharray:4 3; }
+  svg.links .loop { fill:none; stroke:var(--accent); stroke-width:1.3; stroke-dasharray:5 3; }
+  svg.links text { font-size:11px; fill:#555; }
+  svg.links text.loopt { fill:var(--accent); }
+  .p { position:relative; z-index:1; text-align:left; font:inherit; color:var(--ink); background:#fff; border:1px solid #bdbdbd; border-radius:8px; padding:8px 9px 9px; cursor:pointer; min-height:96px; display:flex; flex-direction:column; }
+  .p.dec { border-style:dashed; }
+  .p.out { background:var(--soft); }
+  .p .k { font-size:11px; color:var(--muted); }
+  .p .t { font-size:13px; font-weight:500; line-height:1.25; margin-top:2px; }
+  .p .x { font-size:12px; color:#444; line-height:1.36; margin-top:3px; }
+  .p .run { margin-top:auto; padding-top:6px; font-size:11px; color:var(--accent); }
+  .p:hover, .p:focus-visible, .p.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); outline:none; }
+  .fig { margin:0; align-self:start; cursor:pointer; }
+  .fig img { width:100%; height:auto; display:block; border:1px solid #e6e6e6; border-radius:4px; background:#fff; }
+  .fig figcaption { font-size:12px; color:var(--muted); margin-top:5px; line-height:1.4; }
+  .tip { position:absolute; z-index:5; width:330px; background:#fff; border:1px solid var(--accent); border-radius:10px; padding:12px 14px; box-shadow:0 6px 18px rgba(0,0,0,.12); pointer-events:none; display:none; }
+  .tip.show { display:block; }
+  .tip h3 { font-size:14px; font-weight:500; margin:0 0 4px; }
+  .tip .m { font-size:12px; color:var(--muted); margin:0 0 6px; }
+  .tip p { font-size:13px; line-height:1.5; margin:0 0 8px; color:#222; }
+  .btn { display:inline-block; font-size:13px; color:#fff; background:var(--accent); border-radius:6px; padding:6px 10px; text-decoration:none; pointer-events:auto; }
+  .tip .none { font-size:12px; color:var(--muted); }
+  .detail { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:22px; margin:30px 0 0; padding:14px 16px; border:1px solid var(--line); border-radius:10px; min-height:150px; }
+  .detail h2 { font-size:15px; font-weight:500; margin:0 0 4px; }
+  .detail .m { font-size:12px; color:var(--muted); margin:0 0 6px; }
+  .detail p { font-size:13px; line-height:1.55; margin:0 0 10px; color:#222; }
+  .detail figure { margin:0; }
+  .detail figure img { width:100%; height:auto; border:1px solid #eee; border-radius:4px; display:block; }
+  .detail figcaption { font-size:12px; color:var(--muted); margin-top:4px; line-height:1.4; }
+  .legend { font-size:12px; color:var(--muted); margin:10px 0 0; }
+  @media (max-width:1000px){ .grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } svg.links{ display:none; } .detail{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>How a complex is built</h1>
+  <p class="sub">One toxin, T095 (Kurtoxin), from modeling to a proposed pose. Every figure is a plot the pipeline generated from this toxin's own outputs. Read left to right along the middle row; the branch and the recycling loop sit below. Hover a box to read it; click to keep it open.</p>
+  <p class="draft">Draft · methods to confirm before release</p>
+
+  <div class="grid" id="grid">
+    <svg class="links" id="links" aria-hidden="true">
+      <defs>
+        <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L8,4 L0,8 z" fill="#7a7a7a"/>
+        </marker>
+        <marker id="ahb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L8,4 L0,8 z" fill="#185FA5"/>
+        </marker>
+      </defs>
+    </svg>
+
+    <figure class="fig" data-img="filter" style="grid-column:3 / span 2;grid-row:1">
+      <img src="assets/figures/single-toxin-T095-filter.png" alt="T095 models before filtering; removed models in grey" loading="lazy">
+      <figcaption>Boltz-2 models for T095: 125; 85 kept, 40 removed (grey).</figcaption>
+    </figure>
+    <figure class="fig" data-img="conv" style="grid-column:5 / span 2;grid-row:1">
+      <img src="assets/figures/single-toxin-T095-channels.png" alt="T095 retained poses per channel" loading="lazy">
+      <figcaption>Convergence: retained poses for the same toxin, per channel.</figcaption>
+    </figure>
+    <figure class="fig" data-img="pose" style="grid-column:7 / span 2;grid-row:1">
+      <img src="assets/figures/single-toxin-T095-pose-cav22.png" alt="T095 on CaV2.2 with the dominant cluster and the medoid" loading="lazy">
+      <figcaption>Proposed pose on CaV2.2: 6 of 9 seeds in the dominant cluster.</figcaption>
+    </figure>
+
+    <button class="p" data-id="a" style="grid-column:1;grid-row:2"><span class="k">a · input</span><span class="t">One toxin: T095</span><span class="x">Sequence and explicit disulfides.</span></button>
+    <button class="p dec" data-id="split" style="grid-column:2;grid-row:2"><span class="k">b · decision</span><span class="t">Clean template?</span><span class="x">Monomer with correct disulfides.</span></button>
+    <button class="p" data-id="boltz" style="grid-column:3;grid-row:2"><span class="k">c · Boltz-2</span><span class="t">Toxin and channel together</span><span class="x">Template, explicit SG–SG, 10 seeds.</span><span class="run">Run in Colab ↗</span></button>
+    <button class="p" data-id="filter" style="grid-column:4;grid-row:2"><span class="k">d · filters</span><span class="t">Remove unphysical models</span><span class="x">Membrane side, clashes, disulfides.</span><span class="run">Run in Colab ↗</span></button>
+    <button class="p" data-id="conv" style="grid-column:5;grid-row:2"><span class="k">e · convergence</span><span class="t">Same toxin per channel</span><span class="x">Clustered at 3.0 Å.</span></button>
+    <button class="p dec" data-id="pose" style="grid-column:6;grid-row:2"><span class="k">f · decision</span><span class="t">Pose converged?</span><span class="x">Dominant or bimodal cluster.</span></button>
+    <button class="p" data-id="medoid" style="grid-column:7;grid-row:2"><span class="k">g · yes</span><span class="t">Propose the pose</span><span class="x">Medoid of the dominant cluster.</span><span class="run">Run in Colab ↗</span></button>
+    <button class="p" data-id="relax" style="grid-column:8;grid-row:2"><span class="k">h</span><span class="t">Relax and dock</span><span class="x">OpenMM, 500 FlexPepDock decoys.</span><span class="run">Runs on Hive</span></button>
+
+    <button class="p" data-id="tf" style="grid-column:2;grid-row:3"><span class="k">b · no template</span><span class="t">Toxin-first: fold chain A</span><span class="x">25 monomer folds, keep the best.</span><span class="run">Run in Colab ↗</span></button>
+    <button class="p" data-id="route" style="grid-column:6;grid-row:3"><span class="k">k · no, not converged</span><span class="t">Route by cause</span><span class="x">Rebuild on fixed-D, then re-run.</span><span class="run">Run in Colab ↗</span></button>
+    <button class="p dec" data-id="funnel" style="grid-column:8;grid-row:3"><span class="k">i · decision</span><span class="t">Good energetic funnel?</span><span class="x">rmsBB_if ≤ 2.0 Å, I_sc ≤ −15 REU.</span></button>
+
+    <figure class="fig" data-img="loop" style="grid-column:1 / span 3;grid-row:4">
+      <img src="assets/figures/single-toxin-T095-loop-cav13.png" alt="T095 on CaV1.3: 0 of 10 retained before the fixed-D rebuild, 10 of 10 after, with a dominant cluster" loading="lazy">
+      <figcaption>Loop, T095 on CaV1.3: 0 of 10 retained, then 10 of 10 after the fixed-D rebuild.</figcaption>
+    </figure>
+    <figure class="fig" data-img="heat" style="grid-column:4 / span 3;grid-row:4">
+      <img src="assets/figures/single-toxin-T095-transfer-heatmap.png" alt="T095 contact-chemistry transfer heatmap across ten channels" loading="lazy">
+      <figcaption>Transfer check: does the dominant pose hold on other channels? 0 divergent, 1 identical.</figcaption>
+    </figure>
+    <button class="p out" data-id="lowconf" style="grid-column:7;grid-row:4"><span class="k">l · no</span><span class="t">Low-confidence flag</span><span class="x">Kept and marked.</span></button>
+    <button class="p out" data-id="stage2" style="grid-column:8;grid-row:4"><span class="k">j · yes</span><span class="t">Stage 2 atlas</span><span class="x">Rank-1 pose, shown in 3D Explorer.</span></button>
+  </div>
+
+  <div class="tip" id="tip" role="tooltip"></div>
+
+  <section class="detail" aria-live="polite">
+    <div>
+      <h2 id="d-title">Start with one toxin</h2>
+      <p class="m" id="d-meta">a · input</p>
+      <p id="d-text">One toxin, T095 (Kurtoxin), as the running example. Its mature sequence and disulfide pattern come from the curated catalog.</p>
+      <p><a class="btn" id="d-link" href="#" target="_blank" rel="noopener" hidden>Run in Colab ↗</a> <span class="none" id="d-none"></span></p>
+    </div>
+    <figure id="d-fig" hidden>
+      <img id="d-img" src="" alt="">
+      <figcaption id="d-cap"></figcaption>
+    </figure>
+  </section>
+  <p class="legend">Solid arrows: next step. Dashed grey: a branch. Blue dashed loop: re-run Boltz-2 with more recycles. Figures are T095 only and are generated by the pipeline. The toxin-only folding plots are exported on Hive and are not in this repository yet.</p>
+</div>
+
+<script>
+var BASE = "https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/";
+var S = {
+  a: { t:"Start with one toxin", m:"a · input", x:"One toxin, T095 (Kurtoxin), as the running example. Its mature sequence and explicit disulfide pattern come from the curated catalog.", nb:null },
+  split: { t:"Clean template?", m:"b · decision", x:"If the toxin already has a clean monomer with correct disulfides and pLDDT, modeling starts from it. If not, chain A is folded alone first (below).", nb:null },
+  tf: { t:"Toxin-first: fold chain A alone", m:"b · no template", x:"Chain A is folded by itself in 25 samples. The best monomer is checked for disulfide geometry and pLDDT and exported as the template. Its folding plots are exported on Hive and are not in this repository yet.", nb:"CaV_Toxin_Monomer_Template_Boltz2.ipynb" },
+  boltz: { t:"Boltz-2 complex", m:"c · uses the template", x:"Chains A (toxin), B (channel) and D (α2δ) are predicted together, using the template. Each toxin disulfide is an explicit SG–SG bond; channel disulfides and N-glycans are bonds too. Ten seeds per pair.", nb:"CaV_Toxin_Complex_Boltz2.ipynb" },
+  filter: { t:"Filters", m:"d", x:"A model is removed if the toxin sits on the wrong side of the membrane (z below −15 Å), clashes with channel B or α2δ, or has broken disulfide geometry. Removed models stay in the figure, in grey.", nb:"CaV_Toxin_Ensemble_Analysis.ipynb", img:"assets/figures/single-toxin-T095-filter.png", cap:"T095 (Kurtoxin): 125 models; 85 kept, 40 removed (grey). Top and side view." },
+  conv: { t:"Convergence across channels", m:"e", x:"The retained models of T095 on each channel. Where the models sit together, the binding is consistent for that channel. Scattered models mean the toxin does not settle there.", nb:null, img:"assets/figures/single-toxin-T095-channels.png", cap:"T095 (Kurtoxin): retained poses per channel, top and side view." },
+  pose: { t:"Pose convergence on the channel", m:"f · decision, shown on CaV2.2", x:"The retained seeds for T095 on CaV2.2 are clustered at 3.0 Å. Six of nine seeds fall in one cluster, so the pose is dominant. Otherwise the pose goes to route by cause (k).", nb:"CaV_Toxin_Ensemble_Analysis.ipynb", img:"assets/figures/single-toxin-T095-pose-cav22.png", cap:"T095 on CaV2.2: 9 retained seeds, 6 in the dominant cluster (blue). The star is the medoid, seed 5." },
+  medoid: { t:"Propose the pose", m:"g · yes", x:"For the dominant cluster, the medoid is the pose with the lowest mean RMSD to its cluster members. The representative PDB and a ChimeraX session are exported.", nb:"CaV_Toxin_Ensemble_Analysis.ipynb" },
+  relax: { t:"Relax and dock", m:"h", x:"The medoid is relaxed in OpenMM, then docked with Rosetta FlexPepDock, 500 decoys, ranked by ASBS. This step runs on Hive; there is no Colab notebook for it yet.", nb:null, none:"Runs on Hive. No Colab notebook yet." },
+  funnel: { t:"Good energetic funnel?", m:"i · decision", x:"A pose passes when rmsBB_if ≤ 2.0 Å and I_sc ≤ −15 REU. A strong funnel reaches I_sc ≤ −40 REU. A weak funnel is flagged, not removed.", nb:null },
+  route: { t:"Not converged: route by cause", m:"k · loop back to c", x:"Failures are routed by cause, not resampled blindly. α2δ clash → rebuild on the fixed-D scaffold. Membrane trap → extracellular pocket. Same toxin converged on a sister channel → homologous pocket. Flexible site → recycling 5 → 12. Then the model goes back to Boltz-2 (c).", nb:"CaV_Toxin_Complex_Boltz2.ipynb", img:"assets/figures/single-toxin-T095-loop-cav13.png", cap:"T095 on CaV1.3: 0 of 10 retained before the fixed-D rebuild; 10 of 10 after, with a dominant cluster of 5." },
+  loop: { t:"Loop: fixed-D rebuild on CaV1.3", m:"k · example", x:"On CaV1.3 the α2δ clash removed all 10 seeds. Rebuilding on the fixed-D scaffold keeps all 10, and 5 of them form a dominant cluster. This is the back-edge of the pipeline in practice.", nb:"CaV_Toxin_Complex_Boltz2.ipynb", img:"assets/figures/single-toxin-T095-loop-cav13.png", cap:"T095 on CaV1.3: before and after the fixed-D rebuild." },
+  heat: { t:"Transfer check across channels", m:"cross-channel", x:"For each dominant pose (rows), the contact chemistry is compared on each target channel (columns). Scores run from 0 (divergent) to 1 (identical). Strong transfer suggests a consistent binder; low scores are candidate selectivity differences.", nb:null, img:"assets/figures/single-toxin-T095-transfer-heatmap.png", cap:"T095: contact-chemistry transfer score; dominant poses by source channel and target channel." },
+  lowconf: { t:"Low-confidence flag", m:"l · no", x:"A pose that fails the funnel is kept in the atlas and marked as low confidence. These are candidates for selectivity negatives unless experimentally active.", nb:null },
+  stage2: { t:"Stage 2 atlas", m:"j · yes", x:"The rank-1 pose that passes the funnel. This is the pose shown in the 3D Explorer, and the input to the transfer check.", nb:null }
+};
+
+var grid = document.getElementById("grid");
+var nodes = Array.prototype.slice.call(grid.querySelectorAll(".p"));
+var figs = Array.prototype.slice.call(grid.querySelectorAll("figure.fig"));
+var svg = document.getElementById("links");
+var tip = document.getElementById("tip");
+var pinned = null;
+
+function rectOf(id){
+  var el = grid.querySelector('[data-id="'+id+'"]');
+  var g = grid.getBoundingClientRect();
+  var b = el.getBoundingClientRect();
+  var l = b.left - g.left, t = b.top - g.top, r = b.right - g.left, bt = b.bottom - g.top;
+  return {l:l, t:t, r:r, b:bt, cx:(l+r)/2, cy:(t+bt)/2};
+}
+
+function drawLinks(){
+  svg.setAttribute("width", grid.offsetWidth);
+  svg.setAttribute("height", grid.offsetHeight);
+  var out = svg.querySelector("defs").outerHTML;
+  var R = {};
+  ["a","split","tf","boltz","filter","conv","pose","medoid","relax","funnel","route","stage2","lowconf"].forEach(function(id){ R[id] = rectOf(id); });
+
+  function hline(a, b, cls, mk){ out += '<path class="'+cls+'" marker-end="url(#'+mk+')" d="M'+R[a].r+' '+R[a].cy+' L'+R[b].l+' '+R[b].cy+'"/>'; }
+  function vline(a, b, cls, mk){ out += '<path class="'+cls+'" marker-end="url(#'+mk+')" d="M'+R[a].cx+' '+R[a].b+' L'+R[b].cx+' '+R[b].t+'"/>'; }
+  function poly(pts, cls, mk){ out += '<path class="'+cls+'" marker-end="url(#'+mk+')" d="M'+pts.map(function(p){ return p[0].toFixed(1)+' '+p[1].toFixed(1); }).join(' L')+'"/>'; }
+  function label(x, y, txt, cls){ out += '<text class="'+(cls||'')+'" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="middle">'+txt+'</text>'; }
+
+  hline("a","split","solid","ah");
+  hline("split","boltz","solid","ah");
+  label((R.split.r+R.boltz.l)/2, R.split.cy-7, "yes");
+  vline("split","tf","solid","ah");
+  label(R.split.cx+18, (R.split.b+R.tf.t)/2+4, "no");
+
+  var entryL = R.boltz.l + 30, entryR = R.boltz.r - 30;
+  poly([[R.tf.r, R.tf.cy-18],[entryL, R.tf.cy-18],[entryL, R.boltz.b]], "solid", "ah");
+
+  hline("boltz","filter","solid","ah");
+  hline("filter","conv","solid","ah");
+  hline("conv","pose","solid","ah");
+  hline("pose","medoid","solid","ah");
+  label((R.pose.r+R.medoid.l)/2, R.pose.cy-7, "yes");
+  hline("medoid","relax","solid","ah");
+  vline("relax","funnel","solid","ah");
+  vline("funnel","stage2","solid","ah");
+  label(R.funnel.cx+18, (R.funnel.b+R.stage2.t)/2+4, "yes");
+  poly([[R.funnel.l, R.funnel.cy],[R.lowconf.cx, R.funnel.cy],[R.lowconf.cx, R.lowconf.t]], "solid", "ah");
+  label((R.funnel.l+R.lowconf.cx)/2, R.funnel.cy-7, "no");
+  vline("pose","route","solid","ah");
+  label(R.pose.cx+18, (R.pose.b+R.route.t)/2+4, "no");
+
+  var loopY = R.route.cy + 18;
+  poly([[R.route.l, loopY],[entryR, loopY],[entryR, R.boltz.b]], "loop", "ahb");
+  out += '<text class="loopt" x="'+((entryR+R.route.l)/2).toFixed(1)+'" y="'+(loopY-7).toFixed(1)+'" text-anchor="middle">re-run with more recycles (5 → 12)</text>';
+
+  svg.innerHTML = out;
+}
+
+function fill(id){
+  var s = S[id];
+  if (!s) return;
+  document.getElementById("d-title").textContent = s.t;
+  document.getElementById("d-meta").textContent = s.m;
+  document.getElementById("d-text").textContent = s.x;
+  var link = document.getElementById("d-link");
+  var none = document.getElementById("d-none");
+  if (s.nb) { link.href = BASE + s.nb; link.hidden = false; none.textContent = ""; }
+  else { link.hidden = true; none.textContent = s.none || "No notebook for this step."; }
+  var fig = document.getElementById("d-fig");
+  if (s.img) {
+    document.getElementById("d-img").src = s.img;
+    document.getElementById("d-img").alt = s.cap;
+    document.getElementById("d-cap").textContent = s.cap;
+    fig.hidden = false;
+  } else { fig.hidden = true; }
+}
+
+function showTip(id){
+  var s = S[id];
+  if (!s) return;
+  var r = rectOf(id);
+  var run = s.nb
+    ? '<a class="btn" href="'+BASE+s.nb+'" target="_blank" rel="noopener">Run in Colab ↗</a>'
+    : '<span class="none">'+(s.none || 'No notebook for this step.')+'</span>';
+  tip.innerHTML = '<h3></h3><div class="m"></div><p></p>' + run;
+  tip.querySelector("h3").textContent = s.t;
+  tip.querySelector(".m").textContent = s.m;
+  tip.querySelector("p").textContent = s.x;
+  tip.classList.add("show");
+  var w = tip.offsetWidth, h = tip.offsetHeight;
+  var left = Math.min(Math.max(r.cx - w/2, 0), grid.offsetWidth - w);
+  var top = r.b + 12;
+  if (top + h > grid.offsetHeight + 60) top = r.t - h - 12;
+  tip.style.left = left + "px";
+  tip.style.top = top + "px";
+}
+
+function hideTip(){ tip.classList.remove("show"); }
+
+nodes.forEach(function(n){
+  var id = n.dataset.id;
+  n.addEventListener("mouseenter", function(){ showTip(id); fill(id); });
+  n.addEventListener("mouseleave", function(){ hideTip(); });
+  n.addEventListener("focus", function(){ showTip(id); fill(id); });
+  n.addEventListener("blur", function(){ hideTip(); });
+  n.addEventListener("click", function(){
+    pinned = (pinned === id) ? null : id;
+    nodes.forEach(function(x){ x.classList.toggle("on", x.dataset.id === pinned); });
+    fill(id);
+  });
+});
+var figMap = { filter:"filter", conv:"conv", pose:"pose", loop:"loop", heat:"heat" };
+figs.forEach(function(f){
+  var k = figMap[f.dataset.img];
+  f.addEventListener("mouseenter", function(){ fill(k); });
+  f.addEventListener("click", function(){ fill(k); });
+});
+document.addEventListener("keydown", function(e){ if (e.key === "Escape") { pinned = null; nodes.forEach(function(x){ x.classList.remove("on"); }); hideTip(); } });
+window.addEventListener("resize", drawLinks);
+window.addEventListener("load", drawLinks);
+drawLinks();
+fill("a");
+</script>
+</body>
+</html>
