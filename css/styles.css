@@ -3049,7 +3049,7 @@ kbd {
 .hero-map-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-muted); transition: opacity 0.2s ease; }
 .tv-tag {
   position: absolute;
-  top: 8px;
+  top: 32px;
   padding: 3px 9px;
   font-size: 11.5px;
   font-weight: 600;
@@ -3061,8 +3061,8 @@ kbd {
   transition: opacity 0.2s ease;
   white-space: nowrap;
 }
-.tv-tag-left { left: 8px; }
-.tv-tag-right { right: 8px; }
+.tv-tag-left { left: 10px; }
+.tv-tag-right { right: 10px; }
 .topview-slider { cursor: ew-resize; outline: none; }
 .topview-slider-line { stroke: #18181b; stroke-width: 0.45; }
 .topview-slider-hit { fill: transparent; }
@@ -3081,3 +3081,11 @@ kbd {
 
 /* the official Colab mark is wider than tall */
 .ico-colab { width: 19px; height: 16px; }
+
+/* title inside the figure frame, above the plot */
+.tv-title { position: absolute; top: 7px; left: 12px; font-size: 12px; font-weight: 600; color: var(--ink-secondary); pointer-events: none; white-space: nowrap; }
+.topview-vsd text { font-size: 4.6px; font-weight: 600; fill: #6b6b72; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 1.3px; stroke-linejoin: round; pointer-events: none; }
+@media (max-width: 760px) {
+  .tv-title { top: 3px; left: 10px; font-size: 10.5px; }
+  .tv-tag { top: 26px; font-size: 11px; padding: 2px 8px; }
+}

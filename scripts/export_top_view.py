@@ -3,6 +3,7 @@
 Writes data/top_view.json in the atlas repo:
   silhouette: filled contour polygons + contour lines of the CaV1.2 reference (same as the matplotlib figure)
   poses: one record per converged pose (x, y in membrane-aligned Å, y flipped for SVG)
+  vsd: centroids of the four voltage-sensing domains of the CaV1.2 reference, same frame
 """
 import csv, json, sys, collections
 from pathlib import Path
@@ -86,12 +87,29 @@ xs = [p["x"] for p in poses]; ys = [p["y"] for p in poses]
 print("x range", min(xs), max(xs), "y range", min(ys), max(ys))
 print("per channel:", dict(collections.Counter(p["ch"] for p in poses)))
 
+# ---- VSD I-IV centroids from the CaV1.2 reference pose (chain B C-alpha, unified OPM frame) ----
+import gzip, statistics
+REF_POSE = "T001__Cav1.2__onetemplate__cluster1_seed206_medoid"
+dom = json.loads((ATLAS / "data" / "contacts" / f"{REF_POSE}.json").read_text())["channel_domain_ranges"]
+ca = {}
+with gzip.open(ATLAS / "structures" / f"{REF_POSE}.pdb.gz", "rt") as fh:
+    for line in fh:
+        if line.startswith("ATOM") and line[12:16].strip() == "CA" and line[21] == "B":
+            ca[int(line[22:26])] = (float(line[30:38]), float(line[38:46]))
+vsd = []
+for d in dom:
+    if d["kind"].startswith("VSD"):
+        pts = [ca[r] for r in range(d["start"], d["end"] + 1) if r in ca]
+        vsd.append({"n": d["repeat"], "x": round(statistics.mean(p[0] for p in pts), 1), "y": round(-statistics.mean(p[1] for p in pts), 1)})
+print("VSD centroids (x, y flipped for SVG):", vsd)
+
 out = {
     "half": R,
     "palette": {c: v["hex"] for c, v in atlas["channel_palette"].items()},
     "tint": {c: v["hex_scaffold"] for c, v in atlas["channel_palette"].items()},
     "silhouette": {"fills": sil_fills, "lines": sil_lines},
     "poses": poses,
+    "vsd": vsd,
 }
 dest = ATLAS / "data" / "top_view.json"
 dest.write_text(json.dumps(out, separators=(",", ":")))

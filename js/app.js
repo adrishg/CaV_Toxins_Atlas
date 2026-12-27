@@ -2707,6 +2707,14 @@
     yt.textContent = "Top view y (Å)";
 
     // dots
+    // VSD I-IV: labels at the voltage-sensing domains of the CaV1.2 reference, pushed out to the plot margin
+    const vsdG = make("g", { class: "topview-vsd" }, svg);
+    (data.vsd || []).forEach((v) => {
+      const r = Math.hypot(v.x, v.y) || 1;
+      const t = make("text", { x: (v.x / r) * 62, y: (v.y / r) * 62 + 1.5 }, vsdG);
+      t.textContent = "VSD " + v.n;
+    });
+
     // Before/after slider: the atlas shows to the right of the handle, the experimental structures to its left.
     const sliderDefs = make("defs", {}, svg);
     const clipAtlas = make("rect", { x: -96, y: -96, width: 192, height: 192 }, make("clipPath", { id: "topview-clip-atlas" }, sliderDefs));
@@ -2828,10 +2836,10 @@
     make("path", { class: "topview-slider-arrow", d: "M-1.3 -1.8 L-3 0 L-1.3 1.8 M1.3 -1.8 L3 0 L1.3 1.8" }, sliderG);
     const tagL = document.createElement("span");
     tagL.className = "tv-tag tv-tag-left";
-    tagL.textContent = `Experimental structures · ${expPoses.length}`;
+    tagL.textContent = `Experimental · ${expPoses.length}`;
     const tagR = document.createElement("span");
     tagR.className = "tv-tag tv-tag-right";
-    tagR.textContent = `Atlas · ${data.poses.length} poses`;
+    tagR.textContent = `Atlas · ${data.poses.length}`;
     let sliderV = 0;
     const setSlider = (v) => {
       sliderV = Math.max(0, Math.min(1, v));
@@ -2872,7 +2880,12 @@
     });
     stage.innerHTML = "";
     stage.appendChild(svg);
-    stage.append(tagL, tagR);
+    const title = document.createElement("span");
+    title.className = "tv-title";
+    title.textContent = "CaV–toxin complexes · Top view";
+    stage.append(title, tagL, tagR);
+    const hintEl = document.getElementById("topview-hint");
+    if (hintEl) hintEl.textContent = `Drag the handle to compare with the ${expPoses.length} experimental structures.`;
     setSlider(0);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && locked) setLocked(null);
