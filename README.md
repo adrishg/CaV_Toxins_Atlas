@@ -4,6 +4,8 @@ Interactive 3D atlas of toxin–channel complexes across human CaV1.1–3.3 volt
 
 **Live site:** https://adrishg.github.io/CaV_Toxins_Atlas/
 
+This repository is the website only. The analysis code, the Colab notebooks and everything needed to build the complexes are in https://github.com/adrishg/CaV_toxins , which is where the GitHub button on the site points.
+
 The site is served by GitHub Pages from the `main` branch, root folder. It becomes live after Pages is enabled in the repository settings (Settings → Pages → Deploy from a branch → `main` / `/ (root)`).
 
 ## What is inside
