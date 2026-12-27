@@ -30,9 +30,9 @@ Then open http://localhost:8766/.
 
 - `data/atlas_index.json`: pose and catalog metadata.
 - `data/contacts/`: per-pose contact tables.
-- `structures/`: compressed structures (`.pdb.gz`) for the Stage-1 and Stage-2 poses shown on the site.
+- `structures/`: compressed structures (`.pdb.gz`) for the Stage 1 and Stage 2 poses shown on the site.
 
-The full Boltz-2 ensembles are not in this repository. They will be archived on HuggingFace.
+The full Boltz-2 ensembles are not in this repository. They will be archived on Hugging Face.
 
 ## Citation
 

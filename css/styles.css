@@ -3103,3 +3103,9 @@ kbd {
 .hero-side .topview-open { margin-top: 6px; padding: 4px 12px; font-size: 12px; }
 .hero-side .topview-note { margin: 4px 0 0; font-size: 11.5px; white-space: nowrap; }
 .hero-side .topview-legend { gap: 9px; }
+
+/* GitHub and Hugging Face marks in the header buttons */
+.atlas-header .header-ext { display: inline-flex; align-items: center; gap: 6px; }
+.atlas-header .header-ext .ico { width: 15px; height: 15px; }
+.atlas-header .header-ext .ico-hf { width: 17px; height: 16px; }
+.atlas-header .header-soon .ico-hf { opacity: 0.55; filter: grayscale(0.3); }

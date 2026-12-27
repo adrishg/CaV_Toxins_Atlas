@@ -236,7 +236,7 @@
         complex_id: sp.pose_id,
         channel_family: sp.channel.slice(0, 4),
         cluster_rank: 1,
-        tier_badge: "Splice Benchmark",
+        tier_badge: "Splice benchmark",
         source_kind: "FlexPepDock Exon 31a Splice (1,000 decoys)",
         is_splice: true,
       });
@@ -571,8 +571,8 @@
         "<tr>" +
         '<th data-sort="default">Toxin</th>' +
         "<th>Scaffold / Organism</th>" +
-        "<th>Atlas Status</th>" +
-        "<th>Converged Channels</th>" +
+        "<th>Atlas status</th>" +
+        "<th>Converged channels</th>" +
         '<th data-sort="isc">Best I_sc</th>' +
         "<th>Evid.</th>" +
         "</tr>";
@@ -633,7 +633,7 @@
         "<tr>" +
         '<th data-sort="default">Toxin</th>' +
         '<th data-sort="channel">Channel</th>' +
-        '<th data-sort="site">Binding Site</th>' +
+        '<th data-sort="site">Binding site</th>' +
         "<th>Scaffold</th>" +
         '<th data-sort="isc">med10 I_sc</th>' +
         "<th>rmsBB_if</th>" +
@@ -1303,8 +1303,8 @@
     );
 
     const alignNote = contactData
-      ? "α1 core RMSD " + contactData.opm_align_rmsd_A + " Å (" + contactData.opm_align_inliers + " Cα) to Cav12_8fd7"
-      : "Unified Cav12_8fd7 OPM Frame";
+      ? "α1 core RMSD " + contactData.opm_align_rmsd_A + " Å (" + contactData.opm_align_inliers + " Cα) to CaV1.2 (8FD7)"
+      : "Unified OPM frame (CaV1.2, 8FD7)";
     document.getElementById("vp-subtitle").textContent = (
       pose.is_exp
         ? ["Experimental structure (PDB " + pose.pdb_id + ", " + pose.resolution_A + " Å)", alignNote]
@@ -1465,7 +1465,7 @@
     if (otherIds.length > 1) {
       html +=
         '<button type="button" class="btn-tool" id="chip-toggle-all-overlays" style="margin-left:4px;">' +
-        (allActive ? "Clear Overlays" : "Overlay All (" + otherIds.length + ")") +
+        (allActive ? "Clear overlays" : "Overlay all (" + otherIds.length + ")") +
         "</button>";
     }
 
@@ -1548,7 +1548,7 @@
 
     const evBadge = document.getElementById("insp-evidence-badge");
     evBadge.style.display = "inline-flex";
-    evBadge.textContent = "Evidence Tier " + (tMeta.evidence_tier || "E");
+    evBadge.textContent = "Evidence tier " + (tMeta.evidence_tier || "E");
     evBadge.title = tMeta.evidence_tier_full || "";
 
     document.getElementById("btn-download-pdb").disabled = false;
@@ -1556,7 +1556,7 @@
     // Quantitative Metrics Grid
     document.getElementById("m-isc").textContent = pose.med10_I_sc != null ? formatNum(pose.med10_I_sc, 2) : "Pending";
     document.getElementById("m-isc-note").textContent =
-      pose.iqr10_I_sc != null ? "med10 REU (IQR " + formatNum(pose.iqr10_I_sc, 2) + ")" : "Stage-1 medoid";
+      pose.iqr10_I_sc != null ? "med10 REU (IQR " + formatNum(pose.iqr10_I_sc, 2) + ")" : "Stage 1 medoid";
 
     document.getElementById("m-rmsbb").textContent =
       pose.med10_rmsBB_if != null ? formatNum(pose.med10_rmsBB_if, 2) + " Å" : "--";
@@ -1581,7 +1581,7 @@
     document.getElementById("m-minz").textContent =
       minZ != null ? (minZ >= 0 ? "+" : "") + formatNum(minZ, 1) + " Å" : "--";
     document.getElementById("m-minz-note").textContent =
-      minZ != null && minZ < 14.5 ? "Inserts below +15 Å plane!" : "Extracellular (> +15 Å)";
+      minZ != null && minZ < 14.5 ? "Inserts below the +15 Å plane" : "Extracellular (> +15 Å)";
 
     // Sequence & Disulfide / Paratope Tiles
     renderSequenceTiles(tMeta, contactData);
@@ -1614,15 +1614,15 @@
     }
 
     const kvRows = [
-      ["Binding Site", escapeHtml(pose.detailed_site || pose.site_label || "--")],
+      ["Binding site", escapeHtml(pose.detailed_site || pose.site_label || "--")],
       ["Animal / Source", escapeHtml(tMeta.animal_group || pose.animal_group || "--")],
       ["PTMs", escapeHtml(tMeta.ptms || "None")],
       ["Family / Fold", escapeHtml(tMeta.family_fold || tMeta.fold_superfamily || "--")],
-      ["Active Subtypes", escapeHtml(tMeta.confirmed_subtypes || "--")],
-      ["Evidence Tier", escapeHtml(tMeta.evidence_tier_full || "--")],
+      ["Active subtypes", escapeHtml(tMeta.confirmed_subtypes || "--")],
+      ["Evidence tier", escapeHtml(tMeta.evidence_tier_full || "--")],
     ];
     if (tMeta.key_toxin_residues) {
-      kvRows.push(["Key Toxin Res.", escapeHtml(tMeta.key_toxin_residues)]);
+      kvRows.push(["Key toxin residues", escapeHtml(tMeta.key_toxin_residues)]);
     }
     if (tMeta.lit_channel_residues) {
       kvRows.push(["Lit. Ch. Res.", escapeHtml(tMeta.lit_channel_residues)]);
@@ -1687,7 +1687,7 @@
     document.getElementById("insp-name").textContent = catItem.toxin_id + " · " + catItem.toxin_name;
     document.getElementById("insp-meta").innerHTML =
       "<em>" + escapeHtml(catItem.organism || "Unknown organism") + "</em> · " + escapeHtml(catItem.scaffold_group);
-    document.getElementById("insp-evidence-badge").textContent = "Evidence Tier " + (catItem.evidence_tier || "E");
+    document.getElementById("insp-evidence-badge").textContent = "Evidence tier " + (catItem.evidence_tier || "E");
     document.getElementById("btn-download-pdb").disabled = true;
 
     for (const id of ["m-isc", "m-rmsbb", "m-bsa", "m-iptm", "m-cfrac", "m-minz"]) {
@@ -1699,19 +1699,19 @@
     renderInspectorReferences(catItem);
 
     const kvRows = [
-      ["Catalog Status", escapeHtml(catItem.status_tier)],
-      ["Species Group", escapeHtml(catItem.species_group)],
-      ["Modeled Runs", escapeHtml(String(catItem.n_modeled_complexes) + " complexes (" + (catItem.modeled_channels || []).join(", ") + ")")],
+      ["Catalog status", escapeHtml(catItem.status_tier)],
+      ["Species group", escapeHtml(catItem.species_group)],
+      ["Modeled complexes", escapeHtml(String(catItem.n_modeled_complexes) + " complexes (" + (catItem.modeled_channels || []).join(", ") + ")")],
       ["Curated SS", escapeHtml(catItem.disulfides_curated || "--")],
       ["PTMs", escapeHtml(catItem.ptms || "None")],
-      ["Active Subtypes", escapeHtml(catItem.confirmed_subtypes || "--")],
-      ["Evidence Tier", escapeHtml(catItem.evidence_tier_full || "--")],
+      ["Active subtypes", escapeHtml(catItem.confirmed_subtypes || "--")],
+      ["Evidence tier", escapeHtml(catItem.evidence_tier_full || "--")],
     ];
     document.getElementById("insp-curated-kv").innerHTML = kvRows
       .map((kv) => '<div class="meta-k">' + kv[0] + '</div><div class="meta-v">' + kv[1] + "</div>")
       .join("");
 
-    document.getElementById("contacts-section-title").textContent = "Residue Contact Network (< 4.5 Å)";
+    document.getElementById("contacts-section-title").textContent = "Residue contact network (< 4.5 Å)";
     document.getElementById("insp-contacts-container").innerHTML =
       '<div class="empty-notice">No converged 3D complex structure in the current Stage 1 set (' +
       escapeHtml(catItem.status_tier) +
@@ -1809,12 +1809,12 @@
     clearBtn.style.display = state.focusedContactIdx !== null ? "inline-block" : "none";
 
     if (!contactData || !contactData.contacts || contactData.contacts.length === 0) {
-      titleEl.textContent = "Residue Contact Network (< 4.5 Å)";
+      titleEl.textContent = "Residue contact network (< 4.5 Å)";
       wrap.innerHTML = '<div class="empty-notice">No heavy-atom residue pairs within 4.5 Å.</div>';
       return;
     }
 
-    titleEl.textContent = "Residue Contact Network (< 4.5 Å · " + contactData.contacts.length + " pairs)";
+    titleEl.textContent = "Residue contact network (< 4.5 Å · " + contactData.contacts.length + " pairs)";
 
     const rowsHtml = contactData.contacts
       .map((c, idx) => {
@@ -2110,7 +2110,7 @@
       "</div></div>" +
       '<div class="rel-card">' +
       '<div class="rel-card-title">Related Fold: ' +
-      escapeHtml(pose.fold_superfamily || pose.scaffold_group || "Same Scaffold") +
+      escapeHtml(pose.fold_superfamily || pose.scaffold_group || "Same scaffold") +
       " (" +
       sameFold.length +
       ")</div>" +
@@ -2330,7 +2330,7 @@
     const pillsWrap = document.getElementById("tax-animal-pills");
     if (pillsWrap) {
       const animLabels = [
-        ["ALL", "All Animals"],
+        ["ALL", "All animals"],
         ["Spider", "Spiders"],
         ["Cone snail", "Cone snails"],
         ["Snake", "Snakes"],
