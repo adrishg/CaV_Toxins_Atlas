@@ -2131,7 +2131,23 @@ kbd {
 .phylo-tree {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 0;
+  position: relative;
+}
+
+.phylo-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.phylo-lines path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-linecap: square;
 }
 
 .phylo-root-col {
@@ -2155,8 +2171,7 @@ kbd {
   flex-direction: column;
   gap: 14px;
   flex: 1 1 auto;
-  border-left: 2px solid var(--border-strong);
-  padding-left: 16px;
+  padding-left: 0;
 }
 
 .phylo-clade-row {
@@ -2164,16 +2179,6 @@ kbd {
   align-items: center;
   gap: 14px;
   position: relative;
-}
-
-.phylo-clade-row::before {
-  content: "";
-  position: absolute;
-  left: -16px;
-  top: 50%;
-  width: 14px;
-  height: 2px;
-  background: var(--border-strong);
 }
 
 .phylo-clade-node {
@@ -2193,8 +2198,7 @@ kbd {
   flex-direction: column;
   gap: 5px;
   flex: 1 1 auto;
-  border-left: 2px solid var(--border-light);
-  padding-left: 12px;
+  padding-left: 0;
 }
 
 .tree-leaf-node {
@@ -2386,42 +2390,12 @@ kbd {
   position: relative;
 }
 
-.phylo-root-node::after {
-  content: "";
-  position: absolute;
-  right: -18px;
-  top: 50%;
-  width: 18px;
-  height: 2px;
-  background: var(--border-strong);
-}
-
 .phylo-clade-node {
   position: relative;
 }
 
-.phylo-clade-node::after {
-  content: "";
-  position: absolute;
-  right: -14px;
-  top: 50%;
-  width: 14px;
-  height: 2px;
-  background: var(--border-light);
-}
-
 .tree-leaf-node {
   position: relative;
-}
-
-.tree-leaf-node::before {
-  content: "";
-  position: absolute;
-  left: -13px;
-  top: 50%;
-  width: 12px;
-  height: 2px;
-  background: var(--border-light);
 }
 
 .tax-tree-drawer {

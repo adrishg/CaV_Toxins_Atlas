@@ -2248,6 +2248,49 @@
         .join("") +
       "</div></div>";
 
+    const drawPhyloTree = (el) => {
+      const wrap = el.querySelector(".phylo-tree");
+      if (!wrap) return;
+      const wr = wrap.getBoundingClientRect();
+      if (wr.width === 0) return;
+      let svg = wrap.querySelector("svg.phylo-lines");
+      if (!svg) {
+        svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("class", "phylo-lines");
+        wrap.insertBefore(svg, wrap.firstChild);
+      }
+      svg.setAttribute("width", wr.width);
+      svg.setAttribute("height", wr.height);
+      const rel = (node) => {
+        const b = node.getBoundingClientRect();
+        return { l: b.left - wr.left, r: b.right - wr.left, cy: (b.top + b.bottom) / 2 - wr.top };
+      };
+      const paths = [];
+      const root = rel(wrap.querySelector(".phylo-root-node"));
+      const clades = Array.from(wrap.querySelectorAll(".phylo-clade-node")).map(rel);
+      if (!clades.length) return;
+      const xTrunk = (root.r + clades[0].l) / 2;
+      paths.push("M" + root.r + " " + root.cy + " H" + xTrunk);
+      const cys = clades.map((c) => c.cy);
+      paths.push("M" + xTrunk + " " + Math.min(...cys) + " V" + Math.max(...cys));
+      clades.forEach((c) => paths.push("M" + xTrunk + " " + c.cy + " H" + c.l));
+      Array.from(wrap.querySelectorAll(".phylo-clade-row")).forEach((row, i) => {
+        const c = clades[i];
+        const leaves = Array.from(row.querySelectorAll(".tree-leaf-node")).map(rel);
+        if (!leaves.length) return;
+        const xLeaf = (c.r + leaves[0].l) / 2;
+        paths.push("M" + c.r + " " + c.cy + " H" + xLeaf);
+        const ys = leaves.map((l) => l.cy);
+        paths.push("M" + xLeaf + " " + Math.min(...ys) + " V" + Math.max(...ys));
+        leaves.forEach((l) => paths.push("M" + xLeaf + " " + l.cy + " H" + l.l));
+      });
+      svg.innerHTML = paths.map((d) => '<path d="' + d + '"/>').join("");
+    };
+    drawPhyloTree(treeEl);
+    if (!treeEl._phyloRO && typeof ResizeObserver !== "undefined") {
+      treeEl._phyloRO = new ResizeObserver(() => drawPhyloTree(treeEl));
+      treeEl._phyloRO.observe(treeEl);
+    }
     treeEl.querySelectorAll(".tree-leaf-node").forEach((node) => {
       const ch = node.getAttribute("data-tree-ch");
       node.addEventListener("mouseenter", () => showChannelDrawer(ch));
