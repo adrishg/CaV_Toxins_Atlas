@@ -3012,7 +3012,7 @@
         text: "The toxin, the channel α1 and α2δ are predicted together as a multi-seed 3D ensemble, using the template. Toxin disulfides are set as explicit bonds. The top view shows all seeds superposed." },
       { id: "scaffold", k: "Step 3 input", t: "CaV scaffold and glycans", box: [437.0, 525.6, 586.8, 568.8], nb: "complex",
         text: "The channel side of every run: α1 and α2δ-1 with NAG glycans." },
-      { id: "loop", k: "If the seeds do not converge", t: "Re-run Boltz-2", box: [509.8, 110.2, 629.3, 143.3], nb: "complex",
+      { id: "loop", k: "If the seeds do not converge", t: "Re-run Boltz-2", box: [437.0, 119.5, 586.8, 162.7], nb: "complex",
         text: "A complex that does not converge goes back to Boltz-2 with more seeds, more recycles, or a pocket restraint." },
       { id: "filter", k: "Step 4", t: "Filter and converge", box: [635.8, 90.7, 794.2, 597.6], nb: "analysis",
         text: "Models are QC-filtered for topology, α2δ clashes and disulfides, then clustered on pose RMSD. In the matrix, gray models are filtered out and the white box marks the dominant cluster, C1." },
