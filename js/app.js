@@ -376,7 +376,7 @@
 
   function renderSpotlightBar() {
     const bar = document.getElementById("spotlight-bar-pills");
-    const labelHtml = '<span class="spotlight-label">Reviewer Spotlights:</span>';
+    const labelHtml = '<span class="spotlight-label">Featured examples:</span>';
     const buttons = (state.atlas.spotlights || [])
       .map(
         (sp) =>
@@ -1424,7 +1424,7 @@
 
     if (companions.length <= 1) {
       chipsEl.innerHTML =
-        '<span style="font-size:11.5px;color:var(--ink-muted);">Single converged channel pose in current freeze</span>';
+        '<span style="font-size:11.5px;color:var(--ink-muted);">Single converged channel pose in this release</span>';
       btnAll.style.display = "none";
       strip.style.display = "flex";
       return;
@@ -2089,7 +2089,7 @@
       '<div class="rel-chip-list">' +
       (sameToxin.length
         ? sameToxin.map((p) => relChipHtml(p, true)).join("")
-        : '<span class="rel-empty">Single converged channel pose in current freeze</span>') +
+        : '<span class="rel-empty">Single converged channel pose in this release</span>') +
       "</div></div>" +
       '<div class="rel-card">' +
       '<div class="rel-card-title">Other Toxins at ' +
@@ -2196,9 +2196,9 @@
         "</span>" +
         '<span class="drawer-counts">' +
         s2Count +
-        " Stage-2 refined · " +
+        " Stage 2 validated · " +
         poses.length +
-        " Stage-1 converged poses</span>" +
+        " Stage 1 converged poses</span>" +
         "</div>" +
         (siteSections || '<div class="empty-notice">No converged poses yet for this isoform.</div>');
 
@@ -2718,7 +2718,7 @@
       name.append(dot, document.createTextNode(p.n));
       const meta = document.createElement("p");
       meta.className = "topview-readout-meta";
-      meta.textContent = `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "Stage 2, FlexPepDock refined" : "Stage 1, converged"}`;
+      meta.textContent = `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "Stage 2, FlexPepDock validated" : "Stage 1, converged"}`;
       meta.style.whiteSpace = "pre-line";
       const btn = document.createElement("button");
       btn.type = "button";

@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261227f" />
+  <link rel="stylesheet" href="css/styles.css?v=20261227h" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -49,33 +49,43 @@
   <section id="view-overview" class="overview-container">
     <div class="overview-hero card">
       <div class="overview-hero-grid">
-      <div class="overview-hero-body">
-        <div class="overview-eyebrow">Human Ca<sub>V</sub>1.1–3.3 × Curated Venom Peptide Atlas</div>
-        <h2 class="overview-heading">
-          A unified 3D structural framework for voltage-gated calcium channel pharmacology
-        </h2>
-        <p class="overview-lead">
-          Explore 158 Stage-1 converged representatives and 112 Stage-2 FlexPepDock-refined toxin–channel poses across all ten human
-          Ca<sub>V</sub>1.1–3.3 isoforms. Every complex is oriented in a shared membrane frame (<em>z</em> = ±15 Å hydrophobic boundaries),
-          enabling direct visual comparison of pore blockade, VSD switching, α<sub>2</sub>δ steric selectivity, and membrane-inserting toxin loops.
-        </p>
-        <div class="overview-cta-row">
-          <button type="button" class="btn-launch-primary" id="btn-launch-explorer">
-            Open Interactive 3D Explorer &rarr;
-          </button>
-          <button type="button" class="btn-ghost" data-view="taxonomy">Browse by channel</button>
-          <div class="overview-palette-legend">
-            <span class="pal-chip"><i class="hud-dot" style="background:#3B66B2;"></i>CaV1 family</span>
-            <span class="pal-chip"><i class="hud-dot" style="background:#0D6E7A;"></i>CaV2 family</span>
-            <span class="pal-chip"><i class="hud-dot" style="background:#1A7A58;"></i>CaV3 family</span>
-            <span class="pal-chip"><i class="hud-dot" style="background:#721f81;"></i>Toxin</span>
+        <div class="overview-hero-body">
+          <div class="overview-eyebrow">Peptide toxins × human Ca<sub>V</sub>1.1–3.3</div>
+          <h2 class="overview-heading">
+            A physics-filtered structural atlas of human Ca<sub>V</sub>–peptide toxin complexes
+          </h2>
+          <p class="overview-lead">
+            A catalog of toxin–channel complexes for all ten human Ca<sub>V</sub> channels, modeled with Boltz-2 using explicit disulfides, glycans and
+            α<sub>2</sub>δ-1, then filtered for physical plausibility. 158 converged poses and 112 FlexPepDock-validated poses share one
+            membrane frame (<em>z</em> = ±15 Å), so binding sites can be compared across channels.
+          </p>
+          <p class="overview-caveat">
+            Each pose is a structural hypothesis from modeling, not a measurement of binding or selectivity.
+          </p>
+          <div class="overview-cta-row">
+            <button type="button" class="btn-launch-primary" id="btn-launch-explorer">
+              Open the 3D Explorer &rarr;
+            </button>
+            <button type="button" class="btn-ghost" data-view="taxonomy">Browse by channel</button>
           </div>
         </div>
-      </div>
 
-      <figure class="overview-hero-art">
-        <img src="assets/cav12-cas-logo.svg" width="1500" height="1049" alt="Line drawing of a CaV1.2 calcium channel with a toxin bound to its outer pore" loading="lazy" />
-      </figure>
+        <figure class="hero-map" aria-labelledby="topview-title">
+          <figcaption class="hero-map-head">
+            <h3 class="hero-map-title" id="topview-title">All converged poses, in one membrane frame</h3>
+            <p class="hero-map-sub">Top view from the extracellular side, with the ten channels superposed. One dot per pose, colored by toxin. Hover to identify it, click to open it in the 3D Explorer.</p>
+          </figcaption>
+          <div class="hero-map-body">
+            <div class="topview-stage" id="topview-stage" aria-label="Interactive top view of converged poses">
+              <p class="topview-loading">Loading poses…</p>
+            </div>
+            <div class="topview-legend" id="topview-legend" role="group" aria-label="Filter by channel"></div>
+          </div>
+          <div class="topview-readout" id="topview-readout" aria-live="polite">
+            <p class="topview-readout-hint">Hover or tap a dot to see which toxin it is.</p>
+          </div>
+          <p class="topview-note">Circles are the dominant pose of a complex; triangles are the second pose of bimodal complexes. Pick one or more channels to focus on them.</p>
+        </figure>
       </div>
 
       <div class="overview-funnel-grid">
@@ -83,59 +93,38 @@
           <div class="funnel-num">Catalog</div>
           <div class="funnel-title">Curated Active Toxins</div>
           <div class="funnel-stat">205 active toxins</div>
-          <div class="funnel-desc">145 mammalian · 39 insect · 21 held · 99.5% SS · 31.7% PTMs</div>
+          <div class="funnel-desc">145 mammalian · 39 insect only · 21 kept for provenance · 99.5% disulfide-bonded · 31.7% with PTMs</div>
         </button>
         <div class="funnel-step funnel-static">
-          <div class="funnel-num">Boltz-2 · HuggingFace</div>
-          <div class="funnel-title">Proposed Complex Models</div>
+          <div class="funnel-num">Boltz-2</div>
+          <div class="funnel-title">Modeled Complexes</div>
           <div class="funnel-stat">534 complexes</div>
-          <div class="funnel-desc">159 unique toxins (154 active) · full multi-seed ensembles on HuggingFace</div>
+          <div class="funnel-desc">6,424 models · 159 unique toxins (154 active)</div>
         </div>
         <button type="button" class="funnel-step" data-ov-tier="stage1">
           <div class="funnel-num">Stage 1 · 3D Explorer</div>
-          <div class="funnel-title">Boltz-2 Converged</div>
+          <div class="funnel-title">Converged Poses</div>
           <div class="funnel-stat">151 complexes · 158 representatives</div>
-          <div class="funnel-desc">140 dominant + 11 bimodal · disulfide, topology &amp; clash QC</div>
+          <div class="funnel-desc">Disulfide, topology and α<sub>2</sub>δ clash QC</div>
         </button>
         <button type="button" class="funnel-step" data-ov-tier="stage2">
           <div class="funnel-num">Stage 2 · 3D Explorer</div>
-          <div class="funnel-title">FlexPepDock Refined</div>
+          <div class="funnel-title">FlexPepDock Validated</div>
           <div class="funnel-stat">106 complexes · 112 poses</div>
-          <div class="funnel-desc">76 strong (&le; -40.0 REU) · 66 unique toxins (64 active)</div>
+          <div class="funnel-desc">76 strong (I_sc ≤ −40 REU) · 66 unique toxins</div>
         </button>
       </div>
     </div>
 
-    <section class="overview-topview" aria-labelledby="topview-title">
-      <div class="overview-section-header">
-        <div>
-          <h3 class="overview-section-title" id="topview-title">Every converged pose, on one channel</h3>
-          <p class="overview-section-sub">Top view from the extracellular side, with all ten CaV channels aligned. Each dot is one converged pose, in the color assigned to its toxin. Hover to see which toxin it is; click to open it in the 3D Explorer. Pick a channel to focus on it.</p>
-        </div>
-      </div>
-      <div class="topview-layout">
-        <div class="topview-stage" id="topview-stage" aria-label="Interactive top view of converged poses">
-          <p class="topview-loading">Loading poses…</p>
-        </div>
-        <div class="topview-side">
-          <div class="topview-readout" id="topview-readout" aria-live="polite">
-            <p class="topview-readout-hint">Hover or tap a dot to see which toxin it is.</p>
-          </div>
-          <div class="topview-legend" id="topview-legend" role="group" aria-label="Filter by channel"></div>
-          <p class="topview-note">Circles are the dominant pose of a complex. Triangles are the second pose of bimodal complexes. Select one channel to tint the map with its color; select none to see all ten.</p>
-        </div>
-      </div>
-    </section>
-
     <section class="overview-pipeline" aria-labelledby="pipeline-title">
       <div class="overview-section-header pipeline-header">
         <div>
-          <h3 class="overview-section-title" id="pipeline-title">CaV-peptide toxin modeling and refinement pipeline</h3>
-          <p class="overview-section-sub">Six stages take a curated sequence to a validated pose, with a loop back to Boltz-2 when the seeds do not converge. Hover or tap a step for details, and run it yourself in Colab.</p>
+          <h3 class="overview-section-title" id="pipeline-title">The modeling framework</h3>
+          <p class="overview-section-sub">How each complex is built. Six steps take a curated toxin sequence to a validated pose, with a loop back to Boltz-2 when the seeds do not converge. Steps 1–4 produce the Stage 1 converged poses and steps 5–6 the Stage 2 validated poses. Hover or tap a step for details, and run it yourself in Colab.</p>
           <p class="pipeline-draft">Draft · step descriptions to confirm before release</p>
         </div>
       </div>
-      <div class="pipeline-links" role="group" aria-label="Run the pipeline yourself">
+      <div class="pipeline-links" role="group" aria-label="Run the framework yourself">
         <span class="pipeline-links-label">Run it yourself</span>
         <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Monomer_Template_Boltz2.ipynb" target="_blank" rel="noopener">Toxin template · Colab ↗</a>
         <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Complex_Boltz2.ipynb" target="_blank" rel="noopener">Boltz-2 complexes · Colab ↗</a>
@@ -145,7 +134,7 @@
       <div class="pipeline-wrap" id="pipeline-wrap">
         <div class="pipeline-scroller">
           <div class="pipeline-stage" id="pipeline-stage">
-            <img src="assets/figures/cav-toxin-pipeline.svg" width="1227" height="636" alt="Flow diagram of the six-stage pipeline. A curated toxin input is folded alone or taken from an experimental structure to make a template. Boltz-2 then predicts the complex with the channel scaffold and glycans. Models are QC-filtered and clustered, with a loop back to Boltz-2 if they have not converged. The medoid is relaxed and docked with FlexPepDock, and a good funnel gives the validated Stage 2 pose." loading="lazy" />
+            <img src="assets/figures/cav-toxin-pipeline.svg" width="1227" height="636" alt="Flow diagram of the six-step modeling framework. A curated toxin input is folded alone or taken from an experimental structure to make a template. Boltz-2 then predicts the complex with the channel scaffold and glycans. Models are QC-filtered and clustered, with a loop back to Boltz-2 if they have not converged. The medoid is relaxed and docked with FlexPepDock, and a good funnel gives the validated Stage 2 pose." loading="lazy" />
           </div>
         </div>
         <div class="pipeline-card" id="pipeline-card" role="region" aria-label="Step details" hidden></div>
@@ -155,8 +144,8 @@
 
     <div class="overview-section-header">
       <div>
-        <h3 class="overview-section-title">Featured Structural Stories</h3>
-        <p class="overview-section-sub">Select any manuscript spotlight to launch directly into its 3D scene, overlays, and bilayer frame</p>
+        <h3 class="overview-section-title">Featured structural stories</h3>
+        <p class="overview-section-sub">Pick an example to open its 3D scene, with the overlays and membrane planes already set</p>
       </div>
     </div>
 
@@ -167,19 +156,19 @@
     <div class="card overview-refs-card" id="hf-placeholder">
       <div class="overview-refs-grid">
         <div>
-          <h4 class="overview-refs-title">Data Hosting &amp; Repository Scope</h4>
+          <h4 class="overview-refs-title">Data hosting</h4>
           <p class="overview-refs-text">
-            This portal hosts the <strong>Stage-1 converged representatives (158)</strong> and
-            <strong>Stage-2 FlexPepDock refined poses (112)</strong>. Full multi-seed Boltz-2 ensembles across all 534 modeled complexes
-            will be archived on <strong>HuggingFace Datasets</strong> upon manuscript submission.
+            This portal hosts the <strong>Stage 1 converged poses (158)</strong> and the
+            <strong>Stage 2 FlexPepDock-validated poses (112)</strong>. The full multi-seed Boltz-2 ensembles for all 534 modeled complexes
+            will be archived on <strong>Hugging Face Datasets</strong> upon manuscript submission.
           </p>
         </div>
         <div>
-          <h4 class="overview-refs-title">Key Structural &amp; Methodological References</h4>
+          <h4 class="overview-refs-title">Key structural and methodological references</h4>
           <ul class="overview-refs-list">
-            <li><strong>Membrane Frame:</strong> Human Ca<sub>V</sub>1.2 (PDB <code>8FD7</code>, <em>z</em> = ±15 Å bilayer) &amp; Ca<sub>V</sub>3.3 (PDB <code>7WLL</code>).</li>
-            <li><strong>Co-folding &amp; Docking:</strong> Boltz-2 multi-seed structure prediction + Rosetta FlexPepDock refinement.</li>
-            <li><strong>Cryo-EM Benchmarks:</strong> Ca<sub>V</sub>1.2 + Calciseptine (PDB <code>8WE8</code>), Ca<sub>V</sub>2.2 + ω-MVIIA (PDB <code>7MIX</code>), Ca<sub>V</sub>3.1 + ProTx-II.</li>
+            <li><strong>Membrane frame:</strong> Human Ca<sub>V</sub>1.2 (PDB <code>8FD7</code>, <em>z</em> = ±15 Å bilayer) &amp; Ca<sub>V</sub>3.3 (PDB <code>7WLL</code>).</li>
+            <li><strong>Co-folding and docking:</strong> Boltz-2 multi-seed structure prediction, then OpenMM relaxation and Rosetta FlexPepDock.</li>
+            <li><strong>Cryo-EM benchmarks:</strong> Ca<sub>V</sub>1.2 + Calciseptine (PDB <code>8WE8</code>), Ca<sub>V</sub>2.2 + ω-MVIIA (PDB <code>7MIX</code>), Ca<sub>V</sub>3.1 + ProTx-II.</li>
           </ul>
         </div>
       </div>
@@ -190,8 +179,8 @@
   <!-- VIEW 2: INTERACTIVE 3D EXPLORER                                       -->
   <!-- ===================================================================== -->
   <div id="view-explorer" style="display:none;">
-    <!-- 1-Click Reviewer Spotlight Presets Bar -->
-    <section class="spotlight-bar" aria-label="Reviewer Spotlight Presets">
+    <!-- One-click featured example presets -->
+    <section class="spotlight-bar" aria-label="Featured example presets">
       <div class="spotlight-inner" id="spotlight-bar-pills">
         <span class="spotlight-label">Spotlights</span>
         <!-- Populated dynamically from atlas_index.json -->
@@ -391,7 +380,7 @@
           <div class="table-controls-top">
             <div class="tier-tabs" id="tier-tabs">
               <button type="button" class="tier-tab" data-tier="strong">Stage 2 Strong (76)</button>
-              <button type="button" class="tier-tab active" data-tier="stage2">Stage 2 Refined (112)</button>
+              <button type="button" class="tier-tab active" data-tier="stage2">Stage 2 Validated (112)</button>
               <button type="button" class="tier-tab" data-tier="stage1">Stage 1 Converged (158)</button>
               <button type="button" class="tier-tab" data-tier="catalog">Full Active Catalog (205)</button>
             </div>
@@ -478,7 +467,7 @@
     <div class="overview-section-header">
       <div>
         <h3 class="overview-section-title">Human Ca<sub>V</sub>1.1–3.3 Channel Phylogenetic Tree</h3>
-        <p class="overview-section-sub">Hover or click any of the 10 channel isoforms to inspect its converged Stage-2 / Stage-1 poses and binding sites</p>
+        <p class="overview-section-sub">Hover or click any of the 10 channel isoforms to inspect its converged Stage 2 and Stage 1 poses and binding sites</p>
       </div>
     </div>
 
@@ -510,7 +499,7 @@
     <div class="atlas-footer-inner">
       <div>
         <div class="atlas-footer-title">Human CaV Peptide Toxin Structural Atlas</div>
-        <div class="atlas-footer-text">Citation: manuscript in preparation. Stage-1 and Stage-2 structures are shown here; full Boltz-2 ensembles will be archived on HuggingFace.</div>
+        <div class="atlas-footer-text">Citation: manuscript in preparation. Stage-1 and Stage-2 structures are shown here; full Boltz-2 ensembles will be archived on Hugging Face.</div>
       </div>
       <div class="atlas-footer-links">
         <a href="https://github.com/adrishg/CaV_Toxins_Atlas" target="_blank" rel="noopener">Source code</a>
@@ -520,6 +509,6 @@
     </div>
   </footer>
 
-  <script src="js/app.js?v=20261227c"></script>
+  <script src="js/app.js?v=20261227d"></script>
 </body>
 </html>

@@ -1374,31 +1374,16 @@ html, body {
 
 .overview-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  gap: 28px;
-  align-items: center;
-  margin-bottom: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 36px;
+  align-items: start;
+  margin-bottom: 20px;
 }
 
 .overview-hero-body {
   max-width: none;
   margin: 0;
   text-align: left;
-}
-
-.overview-hero-art {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.overview-hero-art img {
-  width: 100%;
-  max-width: 260px;
-  height: auto;
-  max-height: 230px;
-  object-fit: contain;
 }
 
 .atlas-brand-logo {
@@ -1745,11 +1730,7 @@ kbd {
     gap: 24px;
   }
 
-  .overview-hero-art img {
-    max-width: 300px;
-  }
-
-  .overview-funnel-grid {
+    .overview-funnel-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 18px;
   }
@@ -2836,8 +2817,6 @@ kbd {
   }
 }
 /* ---- Overview: interactive top view of converged poses ---- */
-.overview-topview { margin: 56px 0 8px; }
-.topview-layout { display: grid; grid-template-columns: minmax(0, 640px) minmax(260px, 1fr); gap: 32px; align-items: start; margin-top: 20px; }
 .topview-stage { position: relative; aspect-ratio: 1 / 1; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); }
 .topview-stage svg { display: block; width: 100%; height: 100%; }
 .topview-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-muted); font-size: 14px; }
@@ -2866,10 +2845,6 @@ kbd {
 .topview-chip .n { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .topview-chip[aria-pressed="true"] .n { color: #d4d4d8; }
 .topview-note { margin: 16px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-muted); }
-@media (max-width: 900px) {
-  .topview-layout { grid-template-columns: 1fr; gap: 20px; }
-  .topview-stage { max-width: 640px; }
-}
 @media (prefers-reduced-motion: reduce) { .topview-dot, .topview-dot .mark { transition: none; } }
 
 .topview-silhouette .sil-fill { transition: fill 0.3s ease; }
@@ -2990,3 +2965,31 @@ kbd {
   .pipeline-scrollhint { display: block; }
   .pipeline-links-label { width: 100%; }
 }
+
+/* ---- Overview hero: the pose map sits beside the introduction ---- */
+.overview-caveat { margin: 0 0 18px; font-size: 13px; line-height: 1.55; color: var(--ink-muted); }
+.hero-map { margin: 0; min-width: 0; }
+.hero-map-head { margin-bottom: 12px; }
+.hero-map-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--ink); }
+.hero-map-sub { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.hero-map-body { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: start; }
+.hero-map .topview-legend { flex-direction: column; flex-wrap: nowrap; gap: 4px; margin: 0; }
+.hero-map .topview-chip { width: 100%; padding: 4px 8px; font-size: 12px; border-radius: 8px; gap: 6px; }
+.hero-map .topview-chip .n { margin-left: auto; }
+.hero-map .topview-chip-all { justify-content: center; padding: 4px 8px; }
+.hero-map .topview-readout { min-height: 92px; margin-top: 10px; padding: 12px 14px; }
+.hero-map .topview-readout-name { font-size: 15px; }
+.hero-map .topview-readout-meta { margin-top: 4px; font-size: 12.5px; }
+.hero-map .topview-open { margin-top: 8px; padding: 5px 12px; font-size: 12.5px; }
+.hero-map .topview-note { margin: 8px 0 0; font-size: 12px; }
+
+@media (max-width: 900px) {
+  .overview-hero-grid { grid-template-columns: 1fr; gap: 24px; }
+  .hero-map-body { grid-template-columns: 1fr; }
+  .hero-map .topview-legend { flex-direction: row; flex-wrap: wrap; }
+  .hero-map .topview-chip { width: auto; }
+  .hero-map .topview-chip .n { margin-left: 4px; }
+}
+
+/* the non-clickable funnel card is a div, so it needs the same line-height a button gets by default */
+.funnel-static { line-height: normal; }
