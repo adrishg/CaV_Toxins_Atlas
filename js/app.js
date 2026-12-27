@@ -2734,17 +2734,15 @@
     const renderReadout = () => {
       const d = hovered || locked;
       readout.innerHTML = "";
+      readout.classList.toggle("is-selected", Boolean(locked && d === locked));
       if (!d) {
         const hint = document.createElement("p");
         hint.className = "topview-readout-hint";
-        hint.textContent = "Hover a dot to preview a toxin, click to select it.";
+        hint.textContent = "Hover a dot to preview a toxin. Click to select it, then open it in the 3D Explorer.";
         readout.appendChild(hint);
         return;
       }
       const p = d.p;
-      const kicker = document.createElement("p");
-      kicker.className = "topview-readout-kicker";
-      kicker.textContent = hovered && hovered !== locked ? "Preview · click to select" : "Selected";
       const name = document.createElement("p");
       name.className = "topview-readout-name";
       const dot = document.createElement("span");
@@ -2758,7 +2756,7 @@
         ? `${p.t} · ${chName(p.ch)} · experimental structure\nPDB ${p.pdb} · ${p.res} Å cryo-EM`
         : `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "Stage 2, FlexPepDock validated" : "Stage 1, converged"}`;
       meta.style.whiteSpace = "pre-line";
-      readout.append(kicker, name, meta);
+      readout.append(name, meta);
       if (locked && d === locked) {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -2922,7 +2920,7 @@
     allChip.className = "topview-chip topview-chip-all";
     allChip.textContent = "All channels";
     allChip.addEventListener("click", () => { shown.clear(); applyFilter(); });
-    legend.appendChild(allChip);
+    (document.getElementById("topview-legend-head") || legend).appendChild(allChip);
     const FAMILIES = [
       { name: "CaV1", sub: "L-type", prefix: "Cav1." },
       { name: "CaV2", sub: "P/Q, N, R", prefix: "Cav2." },

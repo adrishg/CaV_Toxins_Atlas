@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261227u" />
+  <link rel="stylesheet" href="css/styles.css?v=20261227w" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -73,15 +73,17 @@
 
         <div class="hero-side">
           <div class="hero-side-pick">
-            <p class="hero-side-title">Filter by channel</p>
-            <p class="hero-side-sub">One dot per pose, colored by toxin. Pick channels to focus on them, then click a dot to select it and open it in the 3D Explorer.</p>
+            <div class="hero-side-head">
+              <p class="hero-side-title">Channels</p>
+              <span id="topview-legend-head"></span>
+            </div>
             <div class="topview-legend" id="topview-legend" role="group" aria-label="Filter by channel"></div>
           </div>
           <div class="hero-side-detail">
             <div class="topview-readout" id="topview-readout" aria-live="polite">
-              <p class="topview-readout-hint">Hover a dot to preview a toxin, click to select it.</p>
+              <p class="topview-readout-hint">Hover a dot to preview a toxin. Click to select it, then open it in the 3D Explorer.</p>
             </div>
-            <p class="topview-note">Circles are the dominant pose of a complex; triangles are the second pose of bimodal complexes.</p>
+            <p class="topview-note">● dominant pose · ▲ second pose (bimodal) · ■ experimental</p>
           </div>
         </div>
       </div>
@@ -515,6 +517,6 @@
     </div>
   </footer>
 
-  <script src="js/app.js?v=20261227m"></script>
+  <script src="js/app.js?v=20261227n"></script>
 </body>
 </html>

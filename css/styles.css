@@ -3089,3 +3089,17 @@ kbd {
   .tv-title { top: 3px; left: 10px; font-size: 10.5px; }
   .tv-tag { top: 26px; font-size: 11px; padding: 2px 8px; }
 }
+
+/* ---- Right column made shorter so the three hero columns balance ---- */
+.tv-title { left: 0; right: 0; text-align: center; }
+.hero-side { gap: 10px; }
+.hero-side-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.hero-side-head .hero-side-title { margin: 0; }
+.hero-side .topview-chip-all { align-self: auto; }
+.hero-side .topview-readout { min-height: 124px; padding: 11px 14px; transition: border-color 0.15s ease; }
+.hero-side .topview-readout.is-selected { border-color: var(--accent-dark); }
+.hero-side .topview-readout-name { font-size: 14.5px; -webkit-line-clamp: 1; }
+.hero-side .topview-readout-meta { margin-top: 2px; font-size: 12px; line-height: 1.45; }
+.hero-side .topview-open { margin-top: 6px; padding: 4px 12px; font-size: 12px; }
+.hero-side .topview-note { margin: 4px 0 0; font-size: 11.5px; white-space: nowrap; }
+.hero-side .topview-legend { gap: 9px; }
