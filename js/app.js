@@ -36,7 +36,11 @@
 
   const ALPHA1_NEUTRAL = "#334155";
   const ALPHA2DELTA_HEX = "#A78BFA";
-  const DISULFIDE_GOLD = "#D49B00";
+  const DISULFIDE_GOLD = "#F2B705";
+  // Flat, soft look: the channel is a light sand beige, ribbons are flat, and a thin outline separates overlaps.
+  const ALPHA1_BEIGE = "#EADFCB";
+  const GLYCAN_BLUE = "#3B82F6";
+  const FLAT_RIBBON = { style: "rectangle", arrows: true };
 
   const state = {
     atlas: null,
@@ -214,6 +218,7 @@
       antialias: true,
       cartoonQuality: 8,
     });
+    state.viewer.setViewStyle({ style: "outline", color: "#5a5144", width: 0.02 });
 
     const resp = await fetch("data/atlas_index.json");
     if (!resp.ok) {
@@ -853,6 +858,13 @@
     }
   }
 
+  // Cys-Cys bridges: bold gold sticks plus a sphere on each sulfur, so every bridge reads as a dumbbell.
+  function styleDisulfides(model, base, radius) {
+    const cys = ["CYS", "CYX", "DCY"];
+    model.setStyle(Object.assign({}, base, { resn: cys, atom: ["CA", "CB", "SG"] }), { stick: { color: DISULFIDE_GOLD, radius } }, true);
+    model.setStyle(Object.assign({}, base, { resn: cys, atom: ["SG"] }), { sphere: { color: DISULFIDE_GOLD, radius: radius * 1.7 } }, true);
+  }
+
   function apply3DStyling() {
     if (!state.viewer || !state.primaryModel) return;
     const pose = state.allPosesById.get(state.activePoseId);
@@ -868,44 +880,65 @@
     // 1. Style Primary Model Receptor (Chain B = alpha1, Chain D = alpha2delta, Chain G = NAG)
     pModel.setStyle({}, {}); // clear
 
-    const scaffoldColor =
-      (state.atlas &&
-        state.atlas.channel_palette &&
-        state.atlas.channel_palette[pose.channel] &&
-        state.atlas.channel_palette[pose.channel].hex_scaffold) ||
-      "#CED4DD";
+    const scaffoldColor = ALPHA1_BEIGE;
+    const ribbon = (color, thickness, width, opacity) => ({
+      cartoon: Object.assign({}, FLAT_RIBBON, { color, thickness, width, opacity: opacity == null ? 1.0 : opacity }),
+    });
 
     if (state.channelColorMode === "neutral" || !cData || !cData.channel_domain_ranges) {
-      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 1.0, thickness: 0.34 } });
+      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.2, 1.35));
     } else if (state.channelColorMode === "domains") {
-      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 1.0, thickness: 0.30 } });
+      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.2, 1.35));
       for (const seg of cData.channel_domain_ranges) {
         const col = DOMAIN_COLORS[seg.kind] || scaffoldColor;
         const resRange = [];
         for (let r = seg.start; r <= seg.end; r++) resRange.push(r);
-        pModel.setStyle({ chain: "B", resi: resRange }, { cartoon: { color: col, opacity: 1.0, thickness: 0.38 } });
+        pModel.setStyle({ chain: "B", resi: resRange }, ribbon(col, 0.24, 1.45));
       }
     } else if (state.channelColorMode === "repeats") {
-      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 1.0, thickness: 0.30 } });
+      pModel.setStyle({ chain: "B" }, ribbon(scaffoldColor, 0.2, 1.35));
       for (const seg of cData.channel_domain_ranges) {
         const col = REPEAT_COLORS[seg.repeat] || scaffoldColor;
         const resRange = [];
         for (let r = seg.start; r <= seg.end; r++) resRange.push(r);
-        pModel.setStyle({ chain: "B", resi: resRange }, { cartoon: { color: col, opacity: 1.0, thickness: 0.38 } });
+        pModel.setStyle({ chain: "B", resi: resRange }, ribbon(col, 0.24, 1.45));
       }
     }
 
     if (state.showA2D) {
-      pModel.setStyle({ chain: "D" }, { cartoon: { color: ALPHA2DELTA_HEX, opacity: 0.52, thickness: 0.25 } });
+      pModel.setStyle({ chain: "D" }, ribbon(ALPHA2DELTA_HEX, 0.16, 1.2, 0.52));
     } else {
       pModel.setStyle({ chain: "D" }, {});
     }
 
-    // Glycosylation sites (Chain G NAG/glycans) in crisp heteroatom sticks (no spheres)
-    pModel.setStyle(
-      { chain: "G" },
-      { stick: { colorfunc: heteroatomColorFunc("#D97706"), radius: 0.17 } }
-    );
+    // Glycans (chain G, NAG). A sugar is drawn only when its C1 is bonded to an Asn ND2 in the model
+    // (<= 2.6 A), together with that Asn side chain, so nothing floats free. Sugars on alpha2delta are
+    // hidden with it.
+    const nagAtoms = pModel.selectedAtoms({ chain: "G" });
+    if (nagAtoms.length) {
+      const asnND2 = pModel.selectedAtoms({ resn: "ASN", atom: "ND2" });
+      const sugars = new Map();
+      nagAtoms.forEach((a) => {
+        if (!sugars.has(a.resi)) sugars.set(a.resi, []);
+        sugars.get(a.resi).push(a);
+      });
+      sugars.forEach((atoms, resi) => {
+        const c1 = atoms.find((a) => a.atom === "C1");
+        if (!c1) return;
+        let best = null;
+        asnND2.forEach((n) => {
+          const d = Math.hypot(c1.x - n.x, c1.y - n.y, c1.z - n.z);
+          if (!best || d < best.d) best = { d, n };
+        });
+        if (!best || best.d > 2.6 || (best.n.chain === "D" && !state.showA2D)) return;
+        pModel.setStyle({ chain: "G", resi }, { stick: { colorfunc: heteroatomColorFunc(GLYCAN_BLUE), radius: 0.17 } });
+        pModel.setStyle(
+          { chain: best.n.chain, resi: best.n.resi, atom: ["CB", "CG", "OD1", "ND2"] },
+          { stick: { colorfunc: heteroatomColorFunc("#8C8574"), radius: 0.15 } },
+          true
+        );
+      });
+    }
 
     // Optional translucent surface on Chain B (kept subtle so alpha1 cartoon backbone stays sharp)
     if (state.showSurface) {
@@ -926,15 +959,8 @@
 
     const primaryToxinColor = !hasOverlays || onlyExpOverlay ? pose.hex_code : overlayColorForPose(pose);
 
-    pModel.setStyle(
-      { chain: "A" },
-      { cartoon: { color: primaryToxinColor, opacity: 1.0, thickness: 0.48 } }
-    );
-    pModel.setStyle(
-      { chain: "A", resn: ["CYS", "CYX", "DCY"], atom: ["CA", "CB", "SG"] },
-      { stick: { color: DISULFIDE_GOLD, radius: 0.21 } },
-      true
-    );
+    pModel.setStyle({ chain: "A" }, ribbon(primaryToxinColor, 0.32, 1.7));
+    styleDisulfides(pModel, { chain: "A" }, 0.3);
 
     // Clean tag for the primary toxin at its highest-z CA atom
     const toxCaAtoms = pModel.selectedAtoms({ chain: "A", atom: "CA" });
@@ -1000,18 +1026,15 @@
       oModel.setStyle(
         { chain: "A" },
         {
-          cartoon: {
+          cartoon: Object.assign({}, FLAT_RIBBON, {
             color: oColor,
             opacity: 1.0,
-            thickness: oPose.is_exp ? 0.36 : 0.42,
-          },
+            thickness: oPose.is_exp ? 0.28 : 0.32,
+            width: 1.6,
+          }),
         }
       );
-      oModel.setStyle(
-        { chain: "A", resn: ["CYS", "CYX", "DCY"], atom: ["CA", "CB", "SG"] },
-        { stick: { color: DISULFIDE_GOLD, radius: 0.18 } },
-        true
-      );
+      styleDisulfides(oModel, { chain: "A" }, 0.26);
     }
 
     // 4. Optional Interface Contacts (< 4.5 A) Ball-and-Stick & Dashed Lines
@@ -1363,13 +1386,7 @@
         items.push({ color: rCol, label: "Repeat " + rName });
       }
     } else {
-      const scCol =
-        (state.atlas &&
-          state.atlas.channel_palette &&
-          state.atlas.channel_palette[pose.channel] &&
-          state.atlas.channel_palette[pose.channel].hex_scaffold) ||
-        "#CED4DD";
-      items.push({ color: scCol, label: "CaV α1" });
+      items.push({ color: ALPHA1_BEIGE, label: "CaV α1" });
     }
 
     if (pose.has_a2d && state.showA2D) {
