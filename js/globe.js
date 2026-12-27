@@ -15,6 +15,8 @@
   const SPIN_DEG_PER_S = 6;
   const FRAME_MS = 1000 / 30; // the viewer is redrawn at most this often while turning
   const CHANNEL_BEIGE = "#EADFCB";
+  const TOXIN_CAP = 90; // with a channel in focus, its toxins are drawn in place when there are at most this many
+  const TOXIN_THICKNESS = 0.7; // ribbon weight of a toxin: at the globe's scale the default would be a hairline
   const NS = "http://www.w3.org/2000/svg";
 
   let ctx = null;
@@ -25,6 +27,13 @@
     viewer: null,
     pts: [],
     shown: new Set(), // channels in focus; empty means all of them
+    chains: null, // promise of data/toxin_chains.json
+    chainText: new Map(), // pose id -> PDB text of its toxin chain
+    toxModels: new Map(), // pose id -> 3Dmol model of the toxin drawn in place
+    toxRibbons: null, // companion model holding the smoothed ribbons of those toxins
+    toxKey: "",
+    toxTimer: 0,
+    focusToxins: false, // a channel is in focus and all of its toxins are drawn
     hovered: null,
     spin: true,
     pointerInside: false,
@@ -120,6 +129,7 @@
     const m = G.viewer.addModel(lines.join("\n") + "\nEND\n", "pdb");
     m.setStyle({}, { cartoon: Object.assign({}, ctx.ribbon, { color: CHANNEL_BEIGE, opacity: 1.0 }) });
     SoftLook.rebuildRibbons(G.viewer, [m]);
+    G.chRibbons = G.viewer.__softRibbons; // the toxins get a companion of their own, so this one is never rebuilt
     G.viewer.setViewChangeCallback(() => { G.dirty = true; });
 
     // overlay canvas
@@ -130,6 +140,85 @@
     bindStage(stage);
     new ResizeObserver(() => { if (G.visible) onResize(); }).observe(stage);
     G.built = true;
+  }
+
+  // ---- toxins in place ----------------------------------------------------
+  // The true place of a toxin is where its structure sits against the channel. Hovering a dot draws that structure,
+  // and with a channel in focus every toxin of that channel is drawn at once, each in its own color.
+  function loadChains() {
+    if (!G.chains) G.chains = fetch("data/toxin_chains.json").then((r) => { if (!r.ok) throw new Error("toxin_chains.json " + r.status); return r.json(); });
+    return G.chains;
+  }
+
+  function chainPdb(id, chains) {
+    let text = G.chainText.get(id);
+    if (text) return text;
+    const c = chains[id];
+    const f = (v) => v.toFixed(3).padStart(8);
+    const names = ["N", "CA", "C", "O"];
+    const elems = ["N", "C", "C", "O"];
+    const lines = [];
+    let n = 0;
+    c.r.forEach((resn, k) => {
+      names.forEach((a, j) => {
+        const o = (k * 4 + j) * 3;
+        lines.push("ATOM  " + String(++n).padStart(5) + " " + (a.length < 4 ? " " + a.padEnd(3) : a) + " " + resn.padStart(3) + " A" +
+          String(c.i[k]).padStart(4) + "    " + f(c.c[o]) + f(c.c[o + 1]) + f(c.c[o + 2]) + "  1.00  0.00          " + elems[j].padStart(2));
+      });
+    });
+    text = lines.join("\n") + "\nEND\n";
+    G.chainText.set(id, text);
+    return text;
+  }
+
+  function wantedToxins() {
+    const want = new Set();
+    const inView = G.pts.filter(inFocus);
+    G.focusToxins = G.shown.size > 0 && inView.length <= TOXIN_CAP;
+    if (G.focusToxins) inView.forEach((q) => want.add(q.id));
+    if (G.hovered) want.add(G.hovered.id);
+    return want;
+  }
+
+  async function refreshToxins() {
+    if (!G.built) return;
+    const want = wantedToxins();
+    const key = [...want].sort().join("|");
+    if (key === G.toxKey) return;
+    G.toxKey = key;
+    let chains;
+    try {
+      chains = await loadChains();
+    } catch (err) {
+      console.error("Toxins could not be drawn:", err);
+      return;
+    }
+    if (key !== G.toxKey) return; // a newer request replaced this one while the file loaded
+    const v = G.viewer;
+    for (const [id, m] of G.toxModels) if (!want.has(id)) { v.removeModel(m); G.toxModels.delete(id); }
+    for (const id of want) if (!G.toxModels.has(id) && chains[id]) G.toxModels.set(id, v.addModel(chainPdb(id, chains), "pdb"));
+    const color = new Map(G.pts.map((q) => [q.id, q.color]));
+    // rebuilding ribbons moves the cartoon style onto the ribbons, so every toxin is styled again each time
+    for (const [id, m] of G.toxModels) m.setStyle({}, { cartoon: Object.assign({}, ctx.ribbon, { color: color.get(id), opacity: 1.0, thickness: TOXIN_THICKNESS }) });
+    // SoftLook keeps one ribbon companion per viewer. Swap in the toxins' own so the channel's stays as it is.
+    const channelRibbons = v.__softRibbons;
+    v.__softRibbons = G.toxRibbons;
+    if (G.toxModels.size) {
+      SoftLook.rebuildRibbons(v, [...G.toxModels.values()]);
+      G.toxRibbons = v.__softRibbons;
+    } else if (G.toxRibbons) {
+      if (v.models.includes(G.toxRibbons)) v.removeModel(G.toxRibbons);
+      G.toxRibbons = null;
+    }
+    v.__softRibbons = channelRibbons;
+    v.render();
+    G.dirty = true;
+  }
+
+  // Hovering sweeps over many dots on the way to one; wait a moment before loading anything.
+  function scheduleToxins(delay) {
+    clearTimeout(G.toxTimer);
+    G.toxTimer = setTimeout(refreshToxins, delay);
   }
 
   // ---- camera -------------------------------------------------------------
@@ -273,6 +362,19 @@
     const base = Math.max(3.4, Math.min(5.4, Math.min(w, h) / 150));
     const hv = G.hovered;
 
+    if (G.focusToxins) {
+      // every dot of the focused channel is tied to its toxin by a thin line in the toxin's color
+      g.lineWidth = 1;
+      for (const q of G.pts) {
+        if (!inFocus(q) || q === hv) continue;
+        const t = project(v, q.p[0], q.p[1], q.p[2], {});
+        g.globalAlpha = 0.16 + 0.3 * q.t01;
+        g.strokeStyle = q.color;
+        g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(t.x, t.y); g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+
     if (hv) {
       // dashed line from the dot to where its toxin really sits
       const t = project(v, hv.p[0], hv.p[1], hv.p[2], {});
@@ -373,6 +475,7 @@
       G.hovered = q;
       G.dirty = true;
       $("globe-stage").classList.toggle("is-over", Boolean(q));
+      scheduleToxins(q ? 90 : 220);
       if (q) {
         const stageLine = q.exp ? "Experimental structure · PDB " + q.pdb + " · " + q.res + " Å" : q.rk === 1 ? (q.s2 ? "Stage 2 · validated" : "Stage 1 · converged") : "Second pose (bimodal)";
         tip.innerHTML =
@@ -446,6 +549,7 @@
       all.setAttribute("aria-pressed", G.shown.size === 0 ? "true" : "false");
       if (G.hovered && !inFocus(G.hovered)) setHover(null);
       G.dirty = true;
+      scheduleToxins(0);
     };
     const all = document.createElement("button");
     all.type = "button";
@@ -558,6 +662,7 @@
     cancelAnimationFrame(G.raf);
     G.dirty = true;
     G.raf = requestAnimationFrame(frame);
+    loadChains().catch(() => {}); // fetched once, ready for the first hover
   }
 
   function hide() {

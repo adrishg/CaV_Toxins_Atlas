@@ -184,7 +184,7 @@
       <div class="globe-head">
         <div>
           <h2 class="explorer-intro-title">3D Explorer</h2>
-          <p class="explorer-intro-text">Every converged pose is a dot on a sphere around the channel, in the direction where its toxin sits. Drag to turn the globe, hover a dot to see what it is and click it to open that complex in 3D.</p>
+          <p class="explorer-intro-text">Every converged pose is a dot on a sphere around the channel, in the direction where its toxin sits. Drag to turn the globe, hover a dot to see its toxin in place, pick a channel to see all of its toxins, and click a dot to open that complex in 3D.</p>
         </div>
         <div class="globe-controls">
           <button type="button" class="btn-toggle" id="btn-globe-spin" aria-pressed="true" title="Pause or resume the slow rotation">Pause rotation</button>
@@ -197,7 +197,7 @@
           <canvas class="globe-overlay" id="globe-overlay" aria-hidden="true"></canvas>
           <div class="globe-tip" id="globe-tip" role="status" hidden></div>
           <div class="globe-loading" id="globe-loading">Loading the atlas…</div>
-          <div class="globe-caption">CaV1.2 shown as the reference channel · extracellular side up</div>
+          <div class="globe-caption">CaV1.2 shown as the reference channel · extracellular side up · toxins drawn where they sit</div>
         </div>
         <aside class="globe-side" aria-label="Globe filters">
           <div>
@@ -211,7 +211,7 @@
             <h3 class="hero-side-title">Featured examples</h3>
             <div class="globe-spots" id="globe-spots"></div>
           </div>
-          <p class="globe-note">Dots are nudged apart so they do not overlap. Hover one to see a dashed line to where its toxin really sits. Squares are the three experimental structures and triangles are second poses. <button type="button" class="globe-link" id="globe-to-catalog">Prefer a list? Browse the Catalog.</button></p>
+          <p class="globe-note">Dots are nudged apart so they do not overlap, so a dot is not where its toxin sits. Hover one to see the toxin itself, joined to its dot by a dashed line; pick a channel to see all of its toxins. Squares are the three experimental structures and triangles are second poses. <button type="button" class="globe-link" id="globe-to-catalog">Prefer a list? Browse the Catalog.</button></p>
         </aside>
       </div>
     </section>
@@ -562,7 +562,7 @@
   </footer>
 
   <script src="js/soft_look.js?v=20261228g"></script>
-  <script src="js/globe.js?v=20261228m"></script>
+  <script src="js/globe.js?v=20261228o"></script>
   <script src="js/app.js?v=20261228j"></script>
 </body>
 </html>
