@@ -37,10 +37,11 @@
   const ALPHA1_NEUTRAL = "#334155";
   const ALPHA2DELTA_HEX = "#A78BFA";
   const DISULFIDE_GOLD = "#F2B705";
-  // Soft look: the channel is a light sand beige, ribbons are smooth, and a thin outline separates overlaps.
+  const PTM_GREEN = "#16A34A";
+  // Soft look: light sand beige channel and matte light. Ribbons, light and outline are set up in js/soft_look.js.
   const ALPHA1_BEIGE = "#EADFCB";
   const GLYCAN_BLUE = "#3B82F6";
-  const SMOOTH_RIBBON = { style: "oval", arrows: true, smoothen: true };
+  const SMOOTH_RIBBON = { style: "oval" };
 
   const state = {
     atlas: null,
@@ -213,12 +214,13 @@
 
   async function init() {
     const viewerEl = document.getElementById("mol-viewer");
+    SoftLook.installLighting(); // before any viewer is created
     state.viewer = $3Dmol.createViewer(viewerEl, {
       backgroundColor: "#ffffff",
       antialias: true,
-      cartoonQuality: 14,
+      cartoonQuality: SoftLook.LOOK.quality,
     });
-    state.viewer.setViewStyle({ style: "outline", color: "#5a5144", width: 0.02 });
+    SoftLook.prepareViewer(state.viewer);
 
     const resp = await fetch("data/atlas_index.json");
     if (!resp.ok) {
@@ -863,6 +865,57 @@
     model.setStyle(Object.assign({}, base, { resn: cys, atom: ["SG"] }), { sphere: { color: DISULFIDE_GOLD, radius: radius * 1.7 } }, true);
   }
 
+  // 3Dmol does not bond the two sulfurs of a disulfide, so each bridge would be drawn as two loose halves. Pair the
+  // sulfurs, closest first: a solid stick when they are bonded in the model, a dashed line when the model leaves a gap.
+  function drawDisulfideBonds(viewer, model, sel, radius) {
+    const sulfurs = model.selectedAtoms(Object.assign({}, sel, { atom: "SG" }));
+    const pairs = [];
+    sulfurs.forEach((a, i) =>
+      sulfurs.slice(i + 1).forEach((b) => {
+        const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+        if (d <= 6) pairs.push({ d, a, b });
+      })
+    );
+    const used = new Set();
+    pairs.sort((p, q) => p.d - q.d);
+    for (const { d, a, b } of pairs) {
+      if (used.has(a) || used.has(b)) continue;
+      used.add(a).add(b);
+      const gap = d > 2.6;
+      viewer.addCylinder({
+        start: { x: a.x, y: a.y, z: a.z },
+        end: { x: b.x, y: b.y, z: b.z },
+        radius: gap ? 0.14 : radius,
+        color: DISULFIDE_GOLD,
+        fromCap: 1,
+        toCap: 1,
+        dashed: gap,
+        dashLength: 0.3,
+        gapLength: 0.22,
+      });
+    }
+  }
+
+  // Modified residues that are present in the coordinates: hydroxyproline, D-tryptophan and the C-terminal amide (atom NT).
+  function findPtms(model, sel) {
+    const NAMES = { HYP: "Hyp", DTR: "D-Trp" };
+    const out = [];
+    for (const a of model.selectedAtoms(Object.assign({}, sel))) {
+      if (a.atom === "CA" && NAMES[a.resn]) out.push({ resi: a.resi, label: NAMES[a.resn] + a.resi, anchor: a });
+      if (a.atom === "NT") out.push({ resi: a.resi, label: "C-terminal amide", anchor: a, atoms: ["CA", "C", "O", "NT"] });
+    }
+    return out;
+  }
+
+  function stylePtms(model, sel, radius) {
+    const ptms = findPtms(model, sel);
+    for (const p of ptms) {
+      const at = Object.assign({}, sel, { resi: p.resi }, p.atoms ? { atom: p.atoms } : {});
+      model.setStyle(at, { stick: { colorfunc: heteroatomColorFunc(PTM_GREEN), radius } }, true);
+    }
+    return ptms;
+  }
+
   // Short stretches of the channel (<= 25 residues) that touch no other part of the protein are left over
   // from the truncated constructs. Drawn as ribbons they look like small objects floating in space, so they
   // are hidden. A stretch is kept when any of its atoms is within 4.5 A of another part of the protein.
@@ -963,18 +1016,22 @@
 
     state.hiddenFragments = hideFloatingFragments(pModel);
 
-    // Glycans (chain G, NAG). Each sugar is tied to the Asn it sits on: the Asn side chain is drawn from its
+    // Glycans (NAG: chain G in the models, chains B and D in the experimental structures). Each sugar is tied to the Asn it sits on: the Asn side chain is drawn from its
     // C-alpha, and a link is drawn from ND2 to the sugar C1 (dashed when the model leaves a gap). A sugar with
     // no Asn within 5 A, or on alpha2delta while alpha2delta is hidden, is not drawn, so nothing floats free.
-    const nagAtoms = pModel.selectedAtoms({ chain: "G" });
+    const nagAtoms = pModel.selectedAtoms({ resn: "NAG" });
+    const isHidden = (a) => state.hiddenFragments.some((f) => f.chain === a.chain && a.resi >= f.start && a.resi <= f.end);
+    state.glycansShown = 0;
     if (nagAtoms.length) {
       const asnND2 = pModel.selectedAtoms({ resn: "ASN", atom: "ND2" });
       const sugars = new Map();
       nagAtoms.forEach((a) => {
-        if (!sugars.has(a.resi)) sugars.set(a.resi, []);
-        sugars.get(a.resi).push(a);
+        const key = a.chain + ":" + a.resi;
+        if (!sugars.has(key)) sugars.set(key, []);
+        sugars.get(key).push(a);
       });
-      sugars.forEach((atoms, resi) => {
+      sugars.forEach((atoms) => {
+        const { chain, resi } = atoms[0];
         const c1 = atoms.find((a) => a.atom === "C1");
         if (!c1) return;
         let best = null;
@@ -982,17 +1039,18 @@
           const d = Math.hypot(c1.x - n.x, c1.y - n.y, c1.z - n.z);
           if (!best || d < best.d) best = { d, n };
         });
-        if (!best || best.d > 5.0 || (best.n.chain === "D" && !state.showA2D)) return;
-        pModel.setStyle({ chain: "G", resi }, { stick: { colorfunc: heteroatomColorFunc(GLYCAN_BLUE), radius: 0.17 } });
+        if (!best || best.d > 5.0 || (best.n.chain === "D" && !state.showA2D) || isHidden(best.n)) return;
+        state.glycansShown++;
+        pModel.setStyle({ chain, resi, resn: "NAG" }, { stick: { colorfunc: heteroatomColorFunc(GLYCAN_BLUE), radius: 0.2 } });
         pModel.setStyle(
           { chain: best.n.chain, resi: best.n.resi, atom: ["CA", "CB", "CG", "OD1", "ND2"] },
-          { stick: { colorfunc: heteroatomColorFunc("#8C8574"), radius: 0.15 } },
+          { stick: { colorfunc: heteroatomColorFunc("#8C8574"), radius: 0.2 } },
           true
         );
         viewer.addCylinder({
           start: { x: best.n.x, y: best.n.y, z: best.n.z },
           end: { x: c1.x, y: c1.y, z: c1.z },
-          radius: 0.12,
+          radius: best.d > 2.4 ? 0.12 : 0.2,
           color: "#8C8574",
           fromCap: 1,
           toCap: 1,
@@ -1024,6 +1082,8 @@
 
     pModel.setStyle({ chain: "A" }, ribbon(primaryToxinColor, 0.42));
     styleDisulfides(pModel, { chain: "A" }, 0.3);
+    drawDisulfideBonds(viewer, pModel, { chain: "A" }, 0.3);
+    state.ptms = stylePtms(pModel, { chain: "A" }, 0.2);
 
     // Clean tag for the primary toxin at its highest-z CA atom
     const toxCaAtoms = pModel.selectedAtoms({ chain: "A", atom: "CA" });
@@ -1097,6 +1157,8 @@
         }
       );
       styleDisulfides(oModel, { chain: "A" }, 0.26);
+      drawDisulfideBonds(viewer, oModel, { chain: "A" }, 0.26);
+      stylePtms(oModel, { chain: "A" }, 0.18);
     }
 
     // 4. Optional Interface Contacts (< 4.5 A) Ball-and-Stick & Dashed Lines
@@ -1196,6 +1258,8 @@
     if (state.showMembrane) {
       drawMembranePlanes(viewer);
     }
+
+    SoftLook.rebuildRibbons(viewer, [pModel, ...state.overlayModels.values()]);
 
     // 7. Hover & Click Atom Labels
     viewer.setHoverable(
@@ -1454,10 +1518,13 @@
     if (pose.has_a2d && state.showA2D) {
       items.push({ color: ALPHA2DELTA_HEX, label: "α2δ" });
     }
-    if (state.primaryModel && state.primaryModel.selectedAtoms({ chain: "G" }).length > 0) {
-      items.push({ color: "#3B82F6", label: "Glycans (NAG)" });
+    if (state.glycansShown) {
+      items.push({ color: GLYCAN_BLUE, label: "Glycans (NAG) on Asn" });
     }
     items.push({ color: DISULFIDE_GOLD, label: "Cys-Cys SS" });
+    if (state.ptms && state.ptms.length) {
+      items.push({ color: PTM_GREEN, label: "PTM: " + state.ptms.map((p) => p.label).join(", ") });
+    }
 
     leg.innerHTML =
       '<div class="hud-title">3D Scene Legend</div><div class="hud-items">' +
@@ -1865,6 +1932,7 @@
         { stick: { colorfunc: heteroatomColorFunc("#C83E73"), radius: 0.22 } },
         true
       );
+      SoftLook.linkSticks(state.viewer, [state.primaryModel, ...state.overlayModels.values()]);
       const ca = atoms.find((a) => a.atom === "CA") || atoms[0];
       state.viewer.addLabel("Toxin " + ca.resn + resnum + " (z=" + ca.z.toFixed(1) + " Å)", {
         position: ca,
@@ -2310,8 +2378,8 @@
     if (!state.toxinViewerHost) {
       state.toxinViewerHost = document.createElement("div");
       state.toxinViewerHost.className = "tp-viewer";
-      state.toxinViewer = $3Dmol.createViewer(state.toxinViewerHost, { backgroundColor: "#ffffff", antialias: true, cartoonQuality: 14 });
-      state.toxinViewer.setViewStyle({ style: "outline", color: "#5a5144", width: 0.02 });
+      state.toxinViewer = $3Dmol.createViewer(state.toxinViewerHost, { backgroundColor: "#ffffff", antialias: true, cartoonQuality: SoftLook.LOOK.quality });
+      SoftLook.prepareViewer(state.toxinViewer);
     }
     slot.innerHTML = "";
     if (!poseId) {
@@ -2331,15 +2399,21 @@
       }
       const v = state.toxinViewer;
       v.removeAllModels();
+      v.removeAllShapes();
       v.removeAllLabels();
       const m = v.addModel(lines.join("\n") + "\nEND\n", "pdb");
       m.setStyle({}, { cartoon: Object.assign({}, SMOOTH_RIBBON, { color: color || pose.hex_code, thickness: 0.45, opacity: 1.0 }) });
       styleDisulfides(m, {}, 0.3);
+      drawDisulfideBonds(v, m, {}, 0.3);
+      const ptms = stylePtms(m, {}, 0.2);
+      SoftLook.rebuildRibbons(v, [m]);
       v.resize();
       v.zoomTo();
+      v.zoom(1.3);
       v.render();
       if (cap) {
-        cap.innerHTML = "Toxin alone, taken from the " + CAV_LABEL(pose.channel) + " complex. Drag to rotate. Gold marks the disulfides.";
+        cap.innerHTML = "Toxin alone, taken from the " + CAV_LABEL(pose.channel) + " complex. Drag to rotate. Gold marks the disulfides." +
+          (ptms.length ? " Green marks the modified residues: " + escapeHtml(ptms.map((p) => p.label).join(", ")) + "." : "");
       }
     } catch (err) {
       slot.innerHTML = '<div class="tp-viewer-empty">The structure could not be loaded.</div>';
