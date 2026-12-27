@@ -15,6 +15,7 @@
   const SPIN_DEG_PER_S = 6;
   const FRAME_MS = 1000 / 30; // the viewer is redrawn at most this often while turning
   const CHANNEL_BEIGE = "#EADFCB";
+  const TOUR_MS = 2600; // while the globe turns by itself, one toxin at a time is featured for this long
   const TOXIN_CAP = 90; // with a channel in focus, its toxins are drawn in place when there are at most this many
   const TOXIN_THICKNESS = 0.7; // ribbon weight of a toxin: at the globe's scale the default would be a hairline
   const NS = "http://www.w3.org/2000/svg";
@@ -34,6 +35,12 @@
     toxKey: "",
     toxTimer: 0,
     focusToxins: false, // a channel is in focus and all of its toxins are drawn
+    tour: null, // the toxin featured while the globe turns by itself
+    tourAt: 0,
+    tourSeed: 7,
+    tourRecent: [],
+    tourLastChannel: "",
+    cardFor: null,
     hovered: null,
     spin: true,
     pointerInside: false,
@@ -176,7 +183,8 @@
     const inView = G.pts.filter(inFocus);
     G.focusToxins = G.shown.size > 0 && inView.length <= TOXIN_CAP;
     if (G.focusToxins) inView.forEach((q) => want.add(q.id));
-    if (G.hovered) want.add(G.hovered.id);
+    const featured = G.hovered || G.tour;
+    if (featured) want.add(featured.id);
     return want;
   }
 
@@ -278,6 +286,7 @@
     if (!G.visible) return;
     const animating = now - G.introStart < INTRO_MS + 50;
     const turning = G.spin && !G.pointerInside && !G.dragging && !G.reduced;
+    updateTour(now, turning);
     if (!turning && !animating && !G.dirty) return;
     if (now - G.lastFrame < FRAME_MS) return;
     const dt = Math.min(0.1, (now - (G.lastFrame || now)) / 1000);
@@ -288,6 +297,40 @@
       G.dirty = false;
     }
     drawOverlay(now);
+  }
+
+  // The tour: while nobody is touching the globe and no channel is in focus, it features one toxin after another,
+  // each with its card, its line and its structure in place. It reuses what hovering draws, so it costs nothing more.
+  function nextTourPoint() {
+    const front = G.pts.filter((q) => inFocus(q) && q.t01 > 0.55);
+    const fresh = front.filter((q) => !G.tourRecent.includes(q.id) && q.ch !== G.tourLastChannel);
+    const pool = fresh.length ? fresh : front;
+    if (!pool.length) return null;
+    G.tourSeed = (G.tourSeed * 1103515245 + 12345) & 0x7fffffff; // fixed seed: the same tour every time
+    const q = pool[G.tourSeed % pool.length];
+    G.tourRecent.push(q.id);
+    if (G.tourRecent.length > 14) G.tourRecent.shift();
+    G.tourLastChannel = q.ch;
+    return q;
+  }
+
+  function updateTour(now, turning) {
+    const idle = turning && G.shown.size === 0 && now - G.introStart > INTRO_MS + 700;
+    if (!idle) {
+      if (G.tour) {
+        G.tour = null;
+        syncCard();
+        scheduleToxins(0);
+        G.dirty = true;
+      }
+      G.tourAt = now + 1500; // starts again a moment after the globe is left alone
+      return;
+    }
+    if (now < G.tourAt) return;
+    G.tour = nextTourPoint();
+    G.tourAt = now + TOUR_MS;
+    syncCard();
+    scheduleToxins(0);
   }
 
   // Turn the model about its own z axis (the pore axis), from wherever the user left it.
@@ -360,7 +403,7 @@
     const order = G.pts.slice().sort((a, b) => b.sz - a.sz); // far to near
 
     const base = Math.max(3.4, Math.min(5.4, Math.min(w, h) / 150));
-    const hv = G.hovered;
+    const hv = G.hovered || G.tour;
 
     if (G.focusToxins) {
       // every dot of the focused channel is tied to its toxin by a thin line in the toxin's color
@@ -422,6 +465,7 @@
       g.globalAlpha = 1;
     }
 
+    placeTip();
     if (hv) {
       const r = base * (0.78 + 0.42 * hv.t01) + 3;
       g.beginPath(); g.arc(hv.sx, hv.sy, r, 0, 7);
@@ -469,33 +513,51 @@
     return { x: ev.clientX - r.left, y: ev.clientY - r.top };
   }
 
-  function setHover(q, pos) {
+  function activePoint() {
+    return G.hovered || G.tour;
+  }
+
+  // The card follows the hovered dot, or the featured one when nobody is hovering.
+  function syncCard() {
+    const q = activePoint();
+    if (q === G.cardFor) return;
+    G.cardFor = q;
     const tip = $("globe-tip");
+    tip.classList.toggle("is-tour", !G.hovered); // the featured toxin's card does not ask for a click
+    if (!q) {
+      tip.hidden = true;
+      return;
+    }
+    const stageLine = q.exp ? "Experimental structure · PDB " + q.pdb + " · " + q.res + " Å" : q.rk === 1 ? (q.s2 ? "Stage 2 · validated" : "Stage 1 · converged") : "Second pose (bimodal)";
+    tip.innerHTML =
+      '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
+      '<div class="gt-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
+      '<div class="gt-meta">' + ctx.escapeHtml(stageLine) + "</div>" +
+      '<div class="gt-go">Click to open in 3D</div>';
+    tip.hidden = false;
+  }
+
+  function placeTip() {
+    const q = activePoint();
+    const tip = $("globe-tip");
+    if (!q || tip.hidden) return;
+    const w = $("globe-stage").clientWidth, hh = $("globe-stage").clientHeight;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x = q.sx + 16, y = q.sy - th / 2;
+    if (x + tw > w - 8) x = q.sx - tw - 16;
+    y = Math.max(8, Math.min(hh - th - 8, y));
+    tip.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+  }
+
+  function setHover(q) {
     if (q !== G.hovered) {
       G.hovered = q;
       G.dirty = true;
       $("globe-stage").classList.toggle("is-over", Boolean(q));
       scheduleToxins(q ? 90 : 220);
-      if (q) {
-        const stageLine = q.exp ? "Experimental structure · PDB " + q.pdb + " · " + q.res + " Å" : q.rk === 1 ? (q.s2 ? "Stage 2 · validated" : "Stage 1 · converged") : "Second pose (bimodal)";
-        tip.innerHTML =
-          '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
-          '<div class="gt-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
-          '<div class="gt-meta">' + ctx.escapeHtml(stageLine) + "</div>" +
-          '<div class="gt-go">Click to open in 3D</div>';
-        tip.hidden = false;
-      } else {
-        tip.hidden = true;
-      }
+      syncCard();
     }
-    if (q && pos) {
-      const w = $("globe-stage").clientWidth, hh = $("globe-stage").clientHeight;
-      const tw = tip.offsetWidth, th = tip.offsetHeight;
-      let x = q.sx + 16, y = q.sy - th / 2;
-      if (x + tw > w - 8) x = q.sx - tw - 16;
-      y = Math.max(8, Math.min(hh - th - 8, y));
-      tip.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
-    }
+    placeTip();
   }
 
   function bindStage(stage) {
@@ -669,6 +731,8 @@
     G.visible = false;
     cancelAnimationFrame(G.raf);
     setHover(null);
+    G.tour = null;
+    syncCard();
   }
 
   window.AtlasGlobe = { init, show, hide };

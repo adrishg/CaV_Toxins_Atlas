@@ -3271,6 +3271,7 @@ kbd {
 .globe-tip .gt-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #18181b; transform: translateY(0.5px); }
 .globe-tip .gt-meta { color: var(--ink-secondary); font-size: 12px; }
 .globe-tip .gt-go { margin-top: 5px; font-size: 11.5px; color: var(--ink-muted); }
+.globe-tip.is-tour .gt-go { display: none; }
 .globe-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .globe-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .globe-side-head .hero-side-title { margin: 0; }
