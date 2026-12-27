@@ -2502,13 +2502,24 @@
       { fam: "Cav3", title: "CaV3 (T-type)", color: "#1A7A58", channels: ["Cav3.1", "Cav3.2", "Cav3.3"] },
     ];
 
-    function showChannelDrawer(ch) {
+    // Hover previews a channel while none is selected; a click selects it and keeps it; a second click releases it.
+    function showChannelEmpty() {
+      treeEl.querySelectorAll(".tree-leaf-node").forEach((n) => n.classList.remove("active", "is-preview"));
+      drawerEl.scrollTop = 0;
+      drawerEl.innerHTML =
+        '<div class="drawer-empty"><p class="drawer-empty-title">Pick a channel</p>' +
+        '<p>Hover a channel to preview its toxins. Click one to keep it selected.</p></div>';
+    }
+
+    function showChannelDrawer(ch, locked) {
       const poses = (state.atlas.poses || []).filter((p) => p.channel === ch);
       const s2Count = poses.filter((p) => p.is_stage2).length;
       const chCol = ISOFORM_DISPLAY_HEX[ch] || "#334155";
 
       treeEl.querySelectorAll(".tree-leaf-node").forEach((n) => {
-        n.classList.toggle("active", n.getAttribute("data-tree-ch") === ch);
+        const on = n.getAttribute("data-tree-ch") === ch;
+        n.classList.toggle("active", on && Boolean(locked));
+        n.classList.toggle("is-preview", on && !locked);
       });
       drawerEl.scrollTop = 0;
 
@@ -2671,12 +2682,30 @@
     }
     treeEl.querySelectorAll(".tree-leaf-node").forEach((node) => {
       const ch = node.getAttribute("data-tree-ch");
-      // click selects the channel and keeps it selected; hovering other channels on the way to a toxin changes nothing
-      node.addEventListener("click", () => showChannelDrawer(ch));
+      node.addEventListener("mouseenter", () => {
+        if (!state.lockedChannel) showChannelDrawer(ch, false);
+      });
+      node.addEventListener("click", () => {
+        if (state.lockedChannel === ch) {
+          state.lockedChannel = null;
+          showChannelDrawer(ch, false);
+        } else {
+          state.lockedChannel = ch;
+          showChannelDrawer(ch, true);
+        }
+      });
     });
+    const treeShell = treeEl.closest(".tax-tree-shell");
+    if (treeShell && !treeShell._channelLeave) {
+      treeShell._channelLeave = true;
+      treeShell.addEventListener("mouseleave", () => {
+        if (!state.lockedChannel) showChannelEmpty();
+      });
+    }
 
-    // Default open Cav2.2 (highest pose count) in drawer
-    showChannelDrawer("Cav2.2");
+    // Nothing is selected on entry; a selection made earlier survives a re-render
+    if (state.lockedChannel) showChannelDrawer(state.lockedChannel, true);
+    else showChannelEmpty();
 
     // 2. Toxin Taxonomy filtered by Animal Group
     const animFilter = activeAnimalFilter || "ALL";

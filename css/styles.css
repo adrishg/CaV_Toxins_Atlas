@@ -3208,3 +3208,19 @@ kbd {
 .tax-tree-drawer .drawer-site-title { margin-bottom: 8px; }
 .tree-leaf-node.active { border-color: var(--node-col, var(--ink)); background: var(--bg-hover); box-shadow: 0 0 0 1px var(--node-col, var(--ink)); }
 @media (max-width: 980px) { .tax-tree-drawer { height: 420px; } }
+
+/* ---- Channel browser: compact and calmer ---- */
+.catalog-intro { margin-bottom: 14px; }
+.browse-section { margin-bottom: 20px; }
+.browse-section > summary { padding-bottom: 8px; }
+.tax-tree-shell { border-radius: var(--radius-lg, 12px); }
+.tax-tree-canvas { padding: 14px 22px; }
+.phylo-branches-col { gap: 10px; }
+.tax-tree-drawer { height: 372px; padding: 16px 20px; }
+.drawer-empty { height: 100%; display: grid; align-content: center; justify-items: center; gap: 2px; text-align: center; font-size: 13px; color: var(--ink-muted); }
+.drawer-empty p { margin: 0; }
+.drawer-empty-title { font-size: 15px; font-weight: 600; color: var(--ink-secondary); }
+.tree-leaf-node.is-preview { border-color: var(--node-col, var(--ink)); background: var(--bg-hover); }
+.catalog-data-header { margin-top: 28px; }
+.toxin-panel { margin-bottom: 24px; }
+@media (max-width: 980px) { .tax-tree-drawer { height: 340px; } }
