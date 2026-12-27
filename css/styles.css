@@ -1368,16 +1368,16 @@ html, body {
 }
 
 .overview-hero {
-  padding: 28px 32px;
-  margin-bottom: 24px;
+  padding: 20px 28px;
+  margin-bottom: 20px;
 }
 
 .overview-hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  gap: 40px;
+  gap: 28px;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .overview-hero-body {
@@ -1395,9 +1395,9 @@ html, body {
 
 .overview-hero-art img {
   width: 100%;
-  max-width: 380px;
+  max-width: 260px;
   height: auto;
-  max-height: 340px;
+  max-height: 230px;
   object-fit: contain;
 }
 
@@ -2835,128 +2835,6 @@ kbd {
     font-weight: 600;
   }
 }
-
-/* Overview: framework draft (how the complexes are built)                    */
-/* ========================================================================= */
-.overview-framework {
-  margin: 40px 0 0;
-}
-
-.framework-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-}
-
-.framework-draft {
-  margin: 0 0 6px;
-  font-size: 12px;
-  color: var(--ink-muted);
-}
-
-.framework-try {
-  flex: none;
-  height: 34px;
-  padding: 0 14px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--ink-muted);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: not-allowed;
-}
-
-.framework-steps {
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 40px;
-}
-
-.framework-step {
-  padding: 18px 0 28px;
-  border-top: 1px solid var(--border-light);
-}
-
-.framework-figures {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px;
-  margin: 40px 0 0;
-}
-
-.framework-fig {
-  margin: 0;
-}
-
-.framework-fig img {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: #fff;
-}
-
-.framework-fig figcaption {
-  margin-top: 10px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
-
-.framework-kicker {
-  font-size: 12px;
-  color: var(--ink-muted);
-}
-
-.framework-step .framework-title {
-  margin: 6px 0 8px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.framework-text {
-  margin: 0 0 12px;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--ink-muted);
-}
-
-.framework-stat {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-@media (max-width: 900px) {
-  .framework-steps,
-  .framework-figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  .framework-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .framework-steps,
-  .framework-figures {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-
-  .framework-figures {
-    gap: 24px;
-  }
-}
-
-
 /* ---- Overview: interactive top view of converged poses ---- */
 .overview-topview { margin: 56px 0 8px; }
 .topview-layout { display: grid; grid-template-columns: minmax(0, 640px) minmax(260px, 1fr); gap: 32px; align-items: start; margin-top: 20px; }
@@ -3031,4 +2909,84 @@ kbd {
   .phylo-clade-node {
     width: 66px;
   }
+}
+
+/* ---- Overview: pipeline figure with hover details ---- */
+.overview-pipeline { margin: 56px 0 8px; }
+.pipeline-draft { margin: 6px 0 0; font-size: 12px; color: var(--ink-muted); }
+.pipeline-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 18px; }
+.pipeline-links-label { font-size: 13px; font-weight: 600; color: var(--ink); margin-right: 4px; }
+.pipeline-link {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--bg-surface);
+}
+.pipeline-link:hover { background: var(--bg-hover); }
+.pipeline-wrap { position: relative; }
+.pipeline-scroller { overflow-x: auto; overflow-y: hidden; }
+/* The figure's own title is dropped (rows above y=78 and below y=610 of its 1226.88 x 636.48 canvas); the section heading carries it. */
+.pipeline-stage { position: relative; width: 100%; aspect-ratio: 1226.88 / 532; overflow: hidden; background: #fff; }
+.pipeline-stage img { position: absolute; left: 0; top: -14.662%; width: 100%; height: auto; display: block; }
+.pipe-hot {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+.pipe-hot:hover,
+.pipe-hot.is-on { box-shadow: 0 0 0 2px var(--ink); }
+.pipe-hot:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pipeline-card {
+  position: absolute;
+  z-index: 5;
+  width: 320px;
+  max-width: calc(100% - 16px);
+  padding: 14px 16px 14px;
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+.pipeline-card[hidden] { display: none; }
+.pipeline-card-kicker { font-size: 12px; color: var(--ink-muted); }
+.pipeline-card-title { margin: 2px 0 6px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.pipeline-card-text { margin: 0 0 12px; font-size: 13px; line-height: 1.55; color: var(--ink); }
+.pipeline-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pipeline-card-none { margin: 0 0 8px; font-size: 12px; color: var(--ink-muted); width: 100%; }
+.pipe-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--bg-surface);
+  text-decoration: none;
+  cursor: pointer;
+}
+.pipe-btn:hover { background: var(--bg-hover); }
+.pipe-btn-primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.pipe-btn-primary:hover { background: #333; }
+.pipeline-scrollhint { display: none; margin: 8px 0 0; font-size: 12px; color: var(--ink-muted); }
+
+@media (max-width: 760px) {
+  .pipeline-stage { min-width: 880px; }
+  .pipeline-card { position: static; width: auto; max-width: none; margin-top: 12px; box-shadow: none; }
+  .pipeline-scrollhint { display: block; }
+  .pipeline-links-label { width: 100%; }
 }

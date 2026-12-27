@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261227b" />
+  <link rel="stylesheet" href="css/styles.css?v=20261227e" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -127,68 +127,30 @@
       </div>
     </section>
 
-    <section class="overview-framework" aria-labelledby="framework-title">
-      <div class="overview-section-header framework-header">
+    <section class="overview-pipeline" aria-labelledby="pipeline-title">
+      <div class="overview-section-header pipeline-header">
         <div>
-          <p class="framework-draft">Draft · methods to confirm before release</p>
-          <h3 class="overview-section-title" id="framework-title">How the complexes are built</h3>
-          <p class="overview-section-sub">From a curated toxin to a refined 3D complex, in six steps. Each step has a rule that can remove a model, and removed models stay visible in gray.</p>
+          <h3 class="overview-section-title" id="pipeline-title">CaV-peptide toxin modeling and refinement pipeline</h3>
+          <p class="overview-section-sub">Six stages take a curated sequence to a validated pose, with a loop back to Boltz-2 when the seeds do not converge. Hover or tap a step for details, and run it yourself in Colab.</p>
+          <p class="pipeline-draft">Draft · step descriptions to confirm before release</p>
         </div>
-        <button type="button" class="framework-try" disabled title="LabNotebook link coming soon">Try it yourself · LabNotebook soon</button>
       </div>
-      <ol class="framework-steps">
-        <li class="framework-step">
-          <div class="framework-kicker">Catalog</div>
-          <h4 class="framework-title">Curated toxin</h4>
-          <p class="framework-text">Each active toxin has its mature sequence, its disulfide pattern, and a provenance tag: experimental, by similarity, or model-inferred.</p>
-          <div class="framework-stat">205 active toxins</div>
-        </li>
-        <li class="framework-step">
-          <div class="framework-kicker">Toxin template</div>
-          <h4 class="framework-title">Fold the toxin alone first</h4>
-          <p class="framework-text">Chain A is folded by itself in 25 samples. The cleanest monomer, checked for disulfide geometry and pLDDT, becomes the template for complex modeling.</p>
-          <div class="framework-stat">25 monomer folds per toxin</div>
-        </li>
-        <li class="framework-step">
-          <div class="framework-kicker">Boltz-2 complex</div>
-          <h4 class="framework-title">Model toxin and channel together</h4>
-          <p class="framework-text">Chain A (toxin), chain B (channel α1) and chain D (α2δ) are predicted together. Each disulfide is set as an explicit SG–SG bond, each N-glycan as an NAG bond. Ten seeds per pair; the MSA server is called once and reused.</p>
-          <div class="framework-stat">534 proposed complexes</div>
-        </li>
-        <li class="framework-step">
-          <div class="framework-kicker">Filters</div>
-          <h4 class="framework-title">Keep only physical models</h4>
-          <p class="framework-text">A model is removed if the toxin sits on the wrong side of the membrane (z below −15 Å), clashes with the channel or α2δ, or has broken disulfide geometry.</p>
-          <div class="framework-stat">6,424 models screened</div>
-        </li>
-        <li class="framework-step">
-          <div class="framework-kicker">Convergence</div>
-          <h4 class="framework-title">Check that the seeds agree</h4>
-          <p class="framework-text">Seeds are clustered at 3.0 Å RMSD. A pose is dominant when at least half the retained seeds (and at least 4) fall in one cluster. A second cluster with at least 3 seeds makes it bimodal, and both poses are kept.</p>
-          <div class="framework-stat">151 converged complexes</div>
-        </li>
-        <li class="framework-step">
-          <div class="framework-kicker">Refinement</div>
-          <h4 class="framework-title">Rescue the rest, refine the best</h4>
-          <p class="framework-text">Unconverged complexes are re-modeled by cause, such as an α2δ clash or a membrane trap, not resampled blindly. Converged poses are relaxed in OpenMM and docked with Rosetta FlexPepDock; the funnel keeps poses at I_sc ≤ −15 REU and backbone RMSD ≤ 2.0 Å.</p>
-          <div class="framework-stat">106 complexes in Stage 2</div>
-        </li>
-      </ol>
-
-      <div class="framework-figures">
-        <figure class="framework-fig">
-          <a href="assets/figures/cav12-all-models-audit.png" target="_blank" rel="noopener"><img src="assets/figures/cav12-all-models-audit.png" width="1200" height="520" alt="Top and side view of all CaV1.2 models, with retained models in colour and removed models in gray" loading="lazy" /></a>
-          <figcaption>CaV1.2, all models. 755 of 1,464 are retained; the rest are removed and shown in gray.</figcaption>
-        </figure>
-        <figure class="framework-fig">
-          <a href="assets/figures/cav12-converged-poses.png" target="_blank" rel="noopener"><img src="assets/figures/cav12-converged-poses.png" width="1200" height="520" alt="Top and side view of converged CaV1.2 poses, one dot per pose, with bimodal alternatives as triangles" loading="lazy" /></a>
-          <figcaption>CaV1.2, converged poses. One dot per pose; triangles mark the second pose of bimodal complexes.</figcaption>
-        </figure>
-        <figure class="framework-fig">
-          <a href="assets/figures/convergence-triage-threshold.png" target="_blank" rel="noopener"><img src="assets/figures/convergence-triage-threshold.png" width="1400" height="420" alt="Convergence outcome by channel, and sensitivity of the result to the clustering threshold" loading="lazy" /></a>
-          <figcaption>Left: convergence outcome per channel. Right: how the result changes with the clustering threshold; 3.0 Å is used.</figcaption>
-        </figure>
+      <div class="pipeline-links" role="group" aria-label="Run the pipeline yourself">
+        <span class="pipeline-links-label">Run it yourself</span>
+        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Monomer_Template_Boltz2.ipynb" target="_blank" rel="noopener">Toxin template · Colab ↗</a>
+        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Complex_Boltz2.ipynb" target="_blank" rel="noopener">Boltz-2 complexes · Colab ↗</a>
+        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Ensemble_Analysis.ipynb" target="_blank" rel="noopener">Ensemble analysis · Colab ↗</a>
+        <a class="pipeline-link" href="https://github.com/adrishg/CaV_toxins" target="_blank" rel="noopener">GitHub repository, to run it locally ↗</a>
       </div>
+      <div class="pipeline-wrap" id="pipeline-wrap">
+        <div class="pipeline-scroller">
+          <div class="pipeline-stage" id="pipeline-stage">
+            <img src="assets/figures/cav-toxin-pipeline.png" width="3067" height="1591" alt="Flow diagram of the six-stage pipeline. A curated toxin input is folded alone or taken from an experimental structure to make a template. Boltz-2 then predicts the complex with the channel scaffold and glycans. Models are QC-filtered and clustered, with a loop back to Boltz-2 if they have not converged. The medoid is relaxed and docked with FlexPepDock, and a good funnel gives the validated Stage 2 pose." loading="lazy" />
+          </div>
+        </div>
+        <div class="pipeline-card" id="pipeline-card" role="region" aria-label="Step details" hidden></div>
+      </div>
+      <p class="pipeline-scrollhint">Swipe sideways to see the whole figure.</p>
     </section>
 
     <div class="overview-section-header">
@@ -558,6 +520,6 @@
     </div>
   </footer>
 
-  <script src="js/app.js?v=20261227a"></script>
+  <script src="js/app.js?v=20261227b"></script>
 </body>
 </html>

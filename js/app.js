@@ -2817,6 +2817,175 @@
     document.querySelector(".viewer-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  // ---- Overview: pipeline figure with hover/tap details and Colab links ----
+  function setupPipelineFigure() {
+    const stage = document.getElementById("pipeline-stage");
+    const wrap = document.getElementById("pipeline-wrap");
+    const card = document.getElementById("pipeline-card");
+    if (!stage || !wrap || !card) return;
+
+    const REPO = "https://github.com/adrishg/CaV_toxins";
+    const NB = {
+      template: "CaV_Toxin_Monomer_Template_Boltz2.ipynb",
+      complex: "CaV_Toxin_Complex_Boltz2.ipynb",
+      analysis: "CaV_Toxin_Ensemble_Analysis.ipynb",
+    };
+    // Hotspot boxes are in the figure's own units (1226.88 wide); y is shown from CROP_Y over CROP_H.
+    const W = 1226.88, CROP_Y = 78, CROP_H = 532;
+    const STEPS = [
+      { id: "input", k: "Step 1", t: "Curated input", box: [26.6, 227.2, 185.0, 461.2],
+        text: "Each active toxin enters with its mature sequence, its disulfide pattern and any post-translational modifications, taken from the curated catalog of 205 active toxins." },
+      { id: "fold", k: "Step 2a · no PDB structure", t: "Toxin-first fold", box: [229.7, 90.7, 388.1, 331.9], nb: "template",
+        text: "With no experimental structure, chain A is folded alone in 25 Boltz-2 samples, comparing an unconstrained MSA run with one that fixes the disulfides explicitly. The converged monomer becomes the template." },
+      { id: "exp", k: "Step 2b · PDB structure", t: "Experimental template", box: [229.7, 356.4, 388.1, 597.6],
+        text: "When a PDB or NMR structure of the toxin exists, it is used directly as the template for the complex." },
+      { id: "boltz", k: "Step 3", t: "Boltz-2 predict", box: [432.7, 193.0, 591.1, 495.4], nb: "complex",
+        text: "The toxin, the channel α1 and α2δ are predicted together as a multi-seed 3D ensemble, using the template. Toxin disulfides are set as explicit bonds. The top view shows all seeds superposed." },
+      { id: "scaffold", k: "Step 3 input", t: "CaV scaffold and glycans", box: [437.0, 525.6, 586.8, 568.8], nb: "complex",
+        text: "The channel side of every run: α1 and α2δ-1 with NAG glycans." },
+      { id: "loop", k: "If the seeds do not converge", t: "Re-run Boltz-2", box: [509.8, 110.2, 629.3, 143.3], nb: "complex",
+        text: "A complex that does not converge goes back to Boltz-2 with more seeds, more recycles, or a pocket restraint." },
+      { id: "filter", k: "Step 4", t: "Filter and converge", box: [635.8, 90.7, 794.2, 597.6], nb: "analysis",
+        text: "Models are QC-filtered for topology, α2δ clashes and disulfides, then clustered on pose RMSD. In the matrix, gray models are filtered out and the white box marks the dominant cluster, C1." },
+      { id: "dock", k: "Step 5", t: "FlexPepDock", box: [838.8, 193.0, 997.2, 495.4],
+        text: "The medoid of the dominant cluster is relaxed with OpenMM and docked with Rosetta FlexPepDock. A pose passes with rmsBB_if of 2 Å or less and I_sc of −15 REU or lower.",
+        none: "This step has no Colab notebook." },
+      { id: "weak", k: "If the funnel is weak", t: "Weak or flat funnel", box: [846.7, 525.6, 989.3, 568.8],
+        text: "A pose that fails the funnel is flagged or excluded.", none: "No notebook for this branch." },
+      { id: "valid", k: "Step 6", t: "Validated pose", box: [1041.8, 140.8, 1200.2, 547.6], explorer: true,
+        text: "The ASBS rank-1 pose that passes the funnel. These are the 112 Stage 2 poses in the 3D Explorer, with the α1 in white, α2δ-1 in lilac and glycans shown." },
+    ];
+
+    const hots = new Map();
+    let hideTimer = null;
+    let pinned = null;
+    let current = null;
+
+    const pct = (v, base) => ((v / base) * 100).toFixed(3) + "%";
+    STEPS.forEach((st) => {
+      const [x1, y1, x2, y2] = st.box;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pipe-hot";
+      b.setAttribute("aria-label", st.k + ": " + st.t + ". Show details.");
+      b.style.left = pct(x1, W);
+      b.style.top = pct(y1 - CROP_Y, CROP_H);
+      b.style.width = pct(x2 - x1, W);
+      b.style.height = pct(y2 - y1, CROP_H);
+      b.addEventListener("mouseenter", () => open(st, b));
+      b.addEventListener("mouseleave", () => scheduleHide());
+      b.addEventListener("focus", () => open(st, b));
+      b.addEventListener("blur", () => scheduleHide());
+      b.addEventListener("click", () => {
+        pinned = pinned === st.id ? null : st.id;
+        open(st, b);
+        if (!pinned) close();
+      });
+      stage.appendChild(b);
+      hots.set(st.id, b);
+    });
+
+    function scheduleHide() {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        if (!pinned) close();
+      }, 240);
+    }
+
+    function close() {
+      clearTimeout(hideTimer);
+      card.hidden = true;
+      current = null;
+      hots.forEach((h) => h.classList.remove("is-on"));
+    }
+
+    function mk(tag, cls, text) {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text) el.textContent = text;
+      return el;
+    }
+
+    function open(st, hot) {
+      clearTimeout(hideTimer);
+      if (current !== st.id) {
+        card.textContent = "";
+        card.appendChild(mk("div", "pipeline-card-kicker", st.k));
+        card.appendChild(mk("h4", "pipeline-card-title", st.t));
+        card.appendChild(mk("p", "pipeline-card-text", st.text));
+        const actions = mk("div", "pipeline-card-actions");
+        if (st.nb) {
+          const colab = mk("a", "pipe-btn pipe-btn-primary", "Run in Colab ↗");
+          colab.href = "https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/" + NB[st.nb];
+          colab.target = "_blank";
+          colab.rel = "noopener";
+          actions.appendChild(colab);
+        } else if (st.none) {
+          actions.appendChild(mk("p", "pipeline-card-none", st.none));
+        }
+        const gh = mk("a", "pipe-btn", "Code on GitHub ↗");
+        gh.href = st.nb ? REPO + "/blob/main/colab/" + NB[st.nb] : REPO;
+        gh.target = "_blank";
+        gh.rel = "noopener";
+        actions.appendChild(gh);
+        if (st.explorer) {
+          const ex = mk("button", "pipe-btn pipe-btn-primary", "Open in 3D Explorer");
+          ex.type = "button";
+          ex.addEventListener("click", () => {
+            close();
+            pinned = null;
+            openExplorerWith("stage2", "ALL");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+          actions.insertBefore(ex, actions.firstChild);
+        }
+        card.appendChild(actions);
+        current = st.id;
+      }
+      hots.forEach((h) => h.classList.toggle("is-on", h === hot));
+      card.hidden = false;
+      place(hot);
+    }
+
+    function place(hot) {
+      if (window.matchMedia("(max-width: 760px)").matches) {
+        card.style.left = card.style.top = "";
+        return;
+      }
+      const wr = wrap.getBoundingClientRect();
+      const hr = hot.getBoundingClientRect();
+      const cw = card.offsetWidth;
+      const ch = card.offsetHeight;
+      let left = hr.right - wr.left + 10;
+      if (left + cw > wr.width) left = hr.left - wr.left - cw - 10;
+      left = Math.max(0, Math.min(left, wr.width - cw));
+      let top = hr.top - wr.top;
+      top = Math.max(0, Math.min(top, wr.height - ch));
+      card.style.left = left + "px";
+      card.style.top = top + "px";
+    }
+
+    card.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+    card.addEventListener("mouseleave", () => scheduleHide());
+    card.addEventListener("focusin", () => clearTimeout(hideTimer));
+    card.addEventListener("focusout", () => scheduleHide());
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !card.hidden) {
+        pinned = null;
+        close();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      if (!card.hidden && !wrap.contains(e.target)) {
+        pinned = null;
+        close();
+      }
+    });
+    window.addEventListener("resize", () => {
+      if (!card.hidden && current) place(hots.get(current));
+    });
+  }
+
   function setupGlobalSearch() {
     const input = document.getElementById("global-search");
     const box = document.getElementById("global-search-results");
@@ -2918,6 +3087,7 @@
     // Header search; "/" jumps to it from anywhere (ignored while typing elsewhere)
     setupGlobalSearch();
     setupTopView();
+    setupPipelineFigure();
     document.addEventListener("keydown", (e) => {
       const gEl = document.getElementById("global-search");
       const searchEl = document.getElementById("search-input");
