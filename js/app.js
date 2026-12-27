@@ -45,6 +45,11 @@
 
   const state = {
     atlas: null,
+    view: "welcome", // the page on screen: welcome, overview, explorer or taxonomy (the Catalog)
+    explorerMode: "globe",
+    poseOrigin: "globe", // where the open pose was picked from, so its back button can return there
+    viewScroll: {},
+    randomRecent: [],
     allPosesById: new Map(),
     posesByToxin: new Map(),
     spliceByToxin: new Map(),
@@ -280,6 +285,8 @@
     renderOverviewSpotlights();
     renderTaxonomyView();
     initGlobe();
+    renderOverviewNumbers();
+    syncGlobe();
     bindEvents();
     syncToolbarButtons();
     applyFiltersAndRenderTable();
@@ -317,6 +324,7 @@
     if (p) p.hidden = mode !== "pose";
     if (mode === "globe" && readPoseFromHash()) history.replaceState(null, "", location.pathname + location.search);
     syncGlobe();
+    if (mode === "pose") updateBackButton();
     if (mode === "pose" && state.viewer) {
       requestAnimationFrame(() => {
         state.viewer.resize();
@@ -325,11 +333,27 @@
     }
   }
 
+  function updateBackButton() {
+    const btn = document.getElementById("btn-back-globe");
+    if (!btn) return;
+    const labels = { globe: "\u2190 Atlas view", welcome: "\u2190 Back to Welcome", overview: "\u2190 Back to Overview", taxonomy: "\u2190 Back to Catalog" };
+    btn.textContent = labels[state.poseOrigin] || labels.globe;
+    btn.title = state.poseOrigin === "globe" || !labels[state.poseOrigin] ? "Back to the atlas globe" : btn.textContent.replace("\u2190 ", "");
+  }
+
   // The globe turns and draws only while it is on screen.
   function syncGlobe() {
-    if (!window.AtlasGlobe) return;
-    if (state.view === "explorer" && state.explorerMode === "globe") window.AtlasGlobe.show();
-    else window.AtlasGlobe.hide();
+    const globe = window.AtlasGlobe;
+    if (!globe) return;
+    if (state.view === "welcome") {
+      globe.mount("welcome-globe-slot", true);
+      globe.show();
+    } else if (state.view === "explorer" && state.explorerMode === "globe") {
+      globe.mount("explorer-globe-slot", false);
+      globe.show();
+    } else {
+      globe.hide();
+    }
   }
 
   function initGlobe() {
@@ -346,15 +370,26 @@
       pillHtml: (sp) => formatCaVHtml(escapeHtml(sp.pill)),
       openPose: (id) => revealPose(id),
       openSpotlight: (id) => {
+        state.poseOrigin = "globe";
         setExplorerMode("pose");
         activateSpotlight(id);
       },
       openCatalog: () => switchView("taxonomy"),
+      openRandom: () => openRandomToxin(),
     });
   }
 
-  function switchView(viewName) {
+  // opts.pose: the caller is about to open a pose, so the Explorer is not reset to the globe.
+  function switchView(viewName, opts) {
+    const from = state.view;
+    state.viewScroll[from] = window.scrollY;
+    if (viewName === "explorer") {
+      if (from !== "explorer") state.poseOrigin = from;
+      else if (state.explorerMode === "globe") state.poseOrigin = "globe";
+    }
     state.view = viewName;
+    const wl = document.getElementById("view-welcome");
+    if (wl) wl.style.display = viewName === "welcome" ? "block" : "none";
     const ov = document.getElementById("view-overview");
     const ex = document.getElementById("view-explorer");
     const tx = document.getElementById("view-taxonomy");
@@ -364,12 +399,12 @@
     document.querySelectorAll(".nav-tab[data-view]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-view") === viewName);
     });
-    if (viewName === "explorer") setExplorerMode("globe");
+    if (viewName === "explorer" && !(opts && opts.pose)) setExplorerMode("globe");
     else syncGlobe();
   }
 
   function renderOverviewSpotlights() {
-    const grid = document.getElementById("overview-spotlights-grid");
+    const grid = document.getElementById("welcome-stories-grid");
     if (!grid || !state.atlas) return;
     grid.innerHTML = (state.atlas.spotlights || [])
       .map((sp) => {
@@ -410,7 +445,7 @@
     grid.querySelectorAll(".overview-spot-card[data-ov-spotlight]").forEach((card) => {
       card.addEventListener("click", async () => {
         const sid = card.getAttribute("data-ov-spotlight");
-        switchView("explorer");
+        switchView("explorer", { pose: true });
         await activateSpotlight(sid);
       });
     });
@@ -462,6 +497,8 @@
     document.getElementById("story-title").innerHTML = formatCaVHtml(escapeHtml(formatNarrative(sp.title)));
     document.getElementById("story-text").innerHTML = formatCaVHtml(escapeHtml(formatNarrative(sp.narrative)));
     banner.classList.add("visible");
+    const againBtn = document.getElementById("btn-random-again");
+    if (againBtn) againBtn.hidden = true;
 
     // Ensure if primary pose is Stage-1-only or weak-funnel (e.g. T001 onetemplate or T117 Cav2.2),
     // table highlights it cleanly if visible
@@ -766,7 +803,40 @@
     state.activeSpotlightId = null;
     state.highlightToxinRange = null;
     document.getElementById("story-banner").classList.remove("visible");
+    const again = document.getElementById("btn-random-again");
+    if (again) again.hidden = true;
     document.querySelectorAll(".spotlight-pill").forEach((el) => el.classList.remove("active"));
+  }
+
+  // "Surprise me": a converged pose chosen at random, without repeating a toxin seen a moment ago. The viewer says it
+  // was a random pick and offers another.
+  async function openRandomToxin() {
+    const pool = state.atlas.poses.filter((p) => p.cluster_rank === 1 && state.allPosesById.has(p.pose_id));
+    if (!pool.length) return;
+    const fresh = pool.filter((p) => !state.randomRecent.includes(p.toxin_id));
+    const from = fresh.length ? fresh : pool;
+    const pick = from[Math.floor(Math.random() * from.length)];
+    state.randomRecent.push(pick.toxin_id);
+    if (state.randomRecent.length > 12) state.randomRecent.shift();
+    await revealPose(pick.pose_id);
+    document.getElementById("story-title").textContent = "Random pick: " + pick.toxin_id + " " + (pick.toxin_name || "");
+    document.getElementById("story-text").textContent = "A converged pose chosen at random. Pick another one, or go back to choose for yourself.";
+    document.getElementById("story-banner").classList.add("visible");
+    const again = document.getElementById("btn-random-again");
+    if (again) again.hidden = false;
+  }
+
+  function renderOverviewNumbers() {
+    const atlas = state.atlas;
+    if (!atlas) return;
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(value);
+    };
+    set("ov-n-exp", (atlas.experimental_benchmarks || []).length);
+    set("ov-n-poses", atlas.poses.length);
+    set("ov-n-toxins", new Set(atlas.poses.map((p) => p.toxin_id)).size);
+    set("ov-n-channels", new Set(atlas.poses.map((p) => p.channel)).size);
   }
 
   // -------------------------------------------------------------------------
@@ -3157,14 +3227,14 @@
     const pose = state.allPosesById.get(poseId);
     if (!pose) return;
     clearSpotlightBanner();
-    switchView("explorer");
+    switchView("explorer", { pose: true });
     setExplorerMode("pose");
     await selectPose(poseId);
   }
 
   // Show the Explorer from the top of the page.
   function goToExplorer() {
-    switchView("explorer");
+    switchView("explorer", { pose: true });
     setExplorerMode("pose");
     window.scrollTo(0, 0);
   }
@@ -3925,7 +3995,22 @@
 
     // Back to the atlas globe from the viewer
     const backBtn = document.getElementById("btn-back-globe");
-    if (backBtn) backBtn.addEventListener("click", () => setExplorerMode("globe"));
+    if (backBtn) {
+      backBtn.addEventListener("click", () => {
+        const origin = state.poseOrigin;
+        if (!origin || origin === "globe") {
+          setExplorerMode("globe");
+          return;
+        }
+        history.replaceState(null, "", location.pathname + location.search);
+        switchView(origin);
+        requestAnimationFrame(() => window.scrollTo(0, state.viewScroll[origin] || 0));
+      });
+    }
+    const welcomeRandom = document.getElementById("welcome-random");
+    if (welcomeRandom) welcomeRandom.addEventListener("click", () => openRandomToxin());
+    const randomAgain = document.getElementById("btn-random-again");
+    if (randomAgain) randomAgain.addEventListener("click", () => openRandomToxin());
 
     // Spotlight close button
     document.getElementById("story-close").addEventListener("click", () => {

@@ -12,21 +12,21 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261228j" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229a" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
   <!-- Centered Editorial Masthead & Menu Below Title -->
   <header class="atlas-header">
     <div class="header-inner">
-      <button type="button" class="atlas-brand" data-view="overview" aria-label="Go to Overview">
+      <button type="button" class="atlas-brand" data-view="welcome" aria-label="CaV Toxin Atlas home">
         <img class="atlas-brand-logo" src="assets/cav12-cas-logo.svg" width="46" height="34" alt="" aria-hidden="true" />
         <span class="atlas-brand-name">CaV Toxin Atlas</span>
         <span class="atlas-brand-tag">Preview</span>
       </button>
 
       <nav class="view-nav" aria-label="Primary Views">
-        <button type="button" class="nav-tab active" id="nav-tab-overview" data-view="overview">Overview</button>
+        <button type="button" class="nav-tab" id="nav-tab-overview" data-view="overview">Overview</button>
         <button type="button" class="nav-tab" id="nav-tab-explorer" data-view="explorer">3D Explorer</button>
         <button type="button" class="nav-tab" id="nav-tab-taxonomy" data-view="taxonomy">Catalog</button>
       </nav>
@@ -44,20 +44,46 @@
   </header>
 
   <!-- ===================================================================== -->
-  <!-- VIEW 1: MAIN OVERVIEW PAGE                                            -->
+  <!-- VIEW 0: WELCOME (home): the globe, a way in, and the featured stories  -->
   <!-- ===================================================================== -->
-  <section id="view-overview" class="overview-container">
+  <section id="view-welcome" class="welcome" aria-label="Welcome">
+    <div class="welcome-hero">
+      <div class="welcome-copy">
+        <h1 class="welcome-title">A structural atlas of human Ca<sub>V</sub>&ndash;peptide toxin complexes</h1>
+        <p class="welcome-lead">Every dot is a modeled complex between a venom peptide and one of the ten human Ca<sub>V</sub> channels. Drag the globe, hover a dot to see its toxin in place, and click it to open the complex in 3D.</p>
+        <div class="welcome-cta">
+          <button type="button" class="welcome-btn welcome-btn-primary" data-view="explorer">Enter the Explorer</button>
+          <button type="button" class="welcome-btn" id="welcome-random" title="Open a converged pose chosen at random">Surprise me</button>
+        </div>
+        <p class="welcome-note">Each pose is a structural hypothesis from modeling, not a measurement of binding or selectivity.</p>
+      </div>
+      <div class="welcome-globe globe-slot" id="welcome-globe-slot"></div>
+    </div>
+    <section class="welcome-stories" aria-labelledby="welcome-stories-title">
+      <div class="overview-section-header">
+        <div>
+          <h3 class="overview-section-title" id="welcome-stories-title">Start with a story</h3>
+          <p class="overview-section-sub">Each one opens a complex in 3D with its overlays and membrane planes already set.</p>
+        </div>
+      </div>
+      <div class="overview-spotlights-grid" id="welcome-stories-grid">
+        <!-- Populated dynamically from atlas_index.json -->
+      </div>
+    </section>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: OVERVIEW: what the atlas achieved                             -->
+  <!-- ===================================================================== -->
+  <section id="view-overview" class="overview-container" style="display:none;">
     <div class="overview-hero card">
       <div class="overview-hero-grid">
         <div class="overview-hero-body">
-          <div class="overview-eyebrow">Peptide toxins × human Ca<sub>V</sub>1.1–3.3</div>
-          <h2 class="overview-heading">
-            A structural atlas of human Ca<sub>V</sub>–peptide toxin complexes
-          </h2>
+          <h2 class="overview-heading">What the atlas adds</h2>
           <p class="overview-lead">
-            Toxin–channel complexes for all ten human Ca<sub>V</sub> channels, modeled with Boltz-2 and checked for physical plausibility.
-            158 converged and 112 FlexPepDock-validated poses share one membrane frame (<em>z</em> = ±15 Å), so binding sites can be
-            compared across channels.
+            Only a handful of toxin&ndash;channel complexes have been solved by cryo-EM. The atlas models the rest with Boltz-2 and checks
+            each pose for physical plausibility. All ten human Ca<sub>V</sub> channels share one membrane frame (<em>z</em> = &plusmn;15 &Aring;),
+            so binding sites can be compared across them. Drag the handle on the map to see the difference.
           </p>
           <p class="overview-caveat">
             Each pose is a structural hypothesis from modeling, not a measurement of binding or selectivity.
@@ -88,32 +114,13 @@
         </div>
       </div>
 
-      <div class="overview-funnel-grid">
-        <button type="button" class="funnel-step" data-ov-tier="catalog">
-          <div class="funnel-num">Catalog</div>
-          <div class="funnel-title">Curated Active Toxins</div>
-          <div class="funnel-stat">205 active toxins</div>
-          <div class="funnel-desc">145 mammalian · 39 insect only · 21 kept for provenance · 99.5% disulfide-bonded · 31.7% with PTMs</div>
-        </button>
-        <div class="funnel-step funnel-static">
-          <div class="funnel-num">Boltz-2</div>
-          <div class="funnel-title">Modeled Complexes</div>
-          <div class="funnel-stat">534 complexes</div>
-          <div class="funnel-desc">6,424 models · 159 unique toxins (154 active)</div>
-        </div>
-        <button type="button" class="funnel-step" data-ov-tier="stage1">
-          <div class="funnel-num">Stage 1 · 3D Explorer</div>
-          <div class="funnel-title">Converged Poses</div>
-          <div class="funnel-stat">151 complexes · 158 representatives</div>
-          <div class="funnel-desc">Disulfide, topology and α<sub>2</sub>δ clash QC</div>
-        </button>
-        <button type="button" class="funnel-step" data-ov-tier="stage2">
-          <div class="funnel-num">Stage 2 · 3D Explorer</div>
-          <div class="funnel-title">FlexPepDock Validated</div>
-          <div class="funnel-stat">106 complexes · 112 poses</div>
-          <div class="funnel-desc">76 strong (I_sc ≤ −40 REU) · 66 unique toxins</div>
-        </button>
-      </div>
+      <dl class="overview-numbers" id="overview-numbers" aria-label="Atlas at a glance">
+        <div><dt>Experimental structures</dt><dd id="ov-n-exp">3</dd></div>
+        <div><dt>Modeled poses</dt><dd id="ov-n-poses">158</dd></div>
+        <div><dt>Toxins modeled</dt><dd id="ov-n-toxins">76</dd></div>
+        <div><dt>Human Ca<sub>V</sub> channels</dt><dd id="ov-n-channels">10</dd></div>
+      </dl>
+      <p class="overview-prelim">Counts are preliminary: more complexes are still being modeled.</p>
     </div>
 
     <section class="overview-pipeline" aria-labelledby="pipeline-title">
@@ -142,37 +149,28 @@
       <p class="pipeline-scrollhint">Swipe sideways to see the whole figure.</p>
     </section>
 
-    <div class="overview-section-header">
-      <div>
-        <h3 class="overview-section-title">Featured structural stories</h3>
-        <p class="overview-section-sub">Pick an example to open its 3D scene, with the overlays and membrane planes already set</p>
-      </div>
-    </div>
-
-    <div class="overview-spotlights-grid" id="overview-spotlights-grid">
-      <!-- Populated dynamically from atlas_index.json -->
-    </div>
-
-    <div class="card overview-refs-card" id="hf-placeholder">
+    <section class="card overview-closing" aria-label="Paper, code and data">
       <div class="overview-refs-grid">
         <div>
-          <h4 class="overview-refs-title">Data hosting</h4>
+          <h4 class="overview-refs-title">Paper, code and data</h4>
           <p class="overview-refs-text">
-            This portal hosts the <strong>Stage 1 converged poses (158)</strong> and the
-            <strong>Stage 2 FlexPepDock-validated poses (112)</strong>. The full multi-seed Boltz-2 ensembles for all 534 modeled complexes
-            will be archived on <strong>Hugging Face Datasets</strong> upon manuscript submission.
+            Paper: link coming soon. Code: the notebooks and the full pipeline are on
+            <a href="https://github.com/adrishg/CaV_toxins" target="_blank" rel="noopener">GitHub</a>.
+            Data: this site hosts the converged and the FlexPepDock-validated poses. The full multi-seed Boltz-2 ensembles will be
+            archived on <strong>Hugging Face Datasets</strong> upon manuscript submission.
           </p>
+          <button type="button" class="welcome-btn welcome-btn-primary overview-closing-cta" data-view="explorer">Explore the atlas</button>
         </div>
         <div>
           <h4 class="overview-refs-title">Key structural and methodological references</h4>
           <ul class="overview-refs-list">
-            <li><strong>Membrane frame:</strong> Human Ca<sub>V</sub>1.2 (PDB <code>8FD7</code>, <em>z</em> = ±15 Å bilayer) &amp; Ca<sub>V</sub>3.3 (PDB <code>7WLL</code>).</li>
+            <li><strong>Membrane frame:</strong> Human Ca<sub>V</sub>1.2 (PDB <code>8FD7</code>, <em>z</em> = &plusmn;15 &Aring; bilayer) &amp; Ca<sub>V</sub>3.3 (PDB <code>7WLL</code>).</li>
             <li><strong>Co-folding and docking:</strong> Boltz-2 multi-seed structure prediction, then OpenMM relaxation and Rosetta FlexPepDock.</li>
-            <li><strong>Cryo-EM benchmarks:</strong> Ca<sub>V</sub>1.2 + Calciseptine (PDB <code>8WE8</code>), Ca<sub>V</sub>2.2 + ω-MVIIA (PDB <code>7MIX</code>), Ca<sub>V</sub>3.1 + ProTx-II.</li>
+            <li><strong>Cryo-EM benchmarks:</strong> Ca<sub>V</sub>1.2 + Calciseptine (PDB <code>8WE8</code>), Ca<sub>V</sub>2.2 + &omega;-MVIIA (PDB <code>7MIX</code>), Ca<sub>V</sub>3.1 + ProTx-II.</li>
           </ul>
         </div>
       </div>
-    </div>
+    </section>
   </section>
 
   <!-- ===================================================================== -->
@@ -188,16 +186,20 @@
         </div>
         <div class="globe-controls">
           <button type="button" class="btn-toggle" id="btn-globe-spin" aria-pressed="true" title="Pause or resume the slow rotation">Pause rotation</button>
+          <button type="button" class="btn-toggle" id="btn-globe-random" title="Open a converged pose chosen at random">Surprise me</button>
           <button type="button" class="btn-toggle" id="btn-globe-reset" title="Return to the starting view">Reset view</button>
         </div>
       </div>
       <div class="globe-body">
+        <div class="globe-slot" id="explorer-globe-slot">
         <div class="globe-stage" id="globe-stage" tabindex="0" aria-label="Interactive globe of all converged poses. Use the Catalog or the search box to pick a pose with the keyboard.">
           <div class="globe-viewer" id="globe-viewer"></div>
           <canvas class="globe-overlay" id="globe-overlay" aria-hidden="true"></canvas>
           <div class="globe-tip" id="globe-tip" role="status" hidden></div>
           <div class="globe-loading" id="globe-loading">Loading the atlas…</div>
+          <button type="button" class="globe-pause-mini" id="globe-pause-mini" aria-pressed="true" aria-label="Pause the rotation">Pause</button>
           <div class="globe-caption">CaV1.2 shown as the reference channel · extracellular side up · toxins drawn where they sit</div>
+        </div>
         </div>
         <aside class="globe-side" aria-label="Globe filters">
           <div>
@@ -240,6 +242,7 @@
               <div class="story-title" id="story-title"></div>
               <div class="story-text" id="story-text"></div>
             </div>
+            <button type="button" class="story-again" id="btn-random-again" hidden>Another one</button>
             <button type="button" class="story-close" id="story-close" title="Dismiss spotlight note">&times;</button>
           </div>
 
@@ -562,7 +565,7 @@
   </footer>
 
   <script src="js/soft_look.js?v=20261228g"></script>
-  <script src="js/globe.js?v=20261228q"></script>
-  <script src="js/app.js?v=20261228j"></script>
+  <script src="js/globe.js?v=20261229a"></script>
+  <script src="js/app.js?v=20261229a"></script>
 </body>
 </html>

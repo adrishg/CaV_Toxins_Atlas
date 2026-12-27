@@ -35,6 +35,8 @@
     toxKey: "",
     toxTimer: 0,
     focusToxins: false, // a channel is in focus and all of its toxins are drawn
+    lean: false, // shown on the Welcome page: no side panel, no caption, a small pause button on the stage
+    applyFilter: null,
     tour: null, // the toxin featured while the globe turns by itself
     tourAt: 0,
     tourSeed: 7,
@@ -565,6 +567,7 @@
     stage.addEventListener("pointerenter", (ev) => { if (ev.pointerType === "mouse") G.pointerInside = true; }, opts);
     stage.addEventListener("pointerleave", () => { G.pointerInside = false; G.dragging = false; setHover(null); });
     stage.addEventListener("pointerdown", (ev) => {
+      if (ev.target.closest && ev.target.closest(".globe-pause-mini")) return;
       const p = local(ev);
       G.pointerDown = { x: p.x, y: p.y, moved: false };
       if (ev.pointerType !== "mouse") G.pointerInside = true; // a finger pauses the turning until it lifts
@@ -670,11 +673,11 @@
       .join("");
     spots.querySelectorAll("[data-spot]").forEach((b) => b.addEventListener("click", () => ctx.openSpotlight(b.getAttribute("data-spot"))));
 
-    $("btn-globe-spin").addEventListener("click", (ev) => {
-      G.spin = !G.spin;
-      ev.currentTarget.setAttribute("aria-pressed", G.spin ? "true" : "false");
-      ev.currentTarget.textContent = G.spin ? "Pause rotation" : "Resume rotation";
-    });
+    $("btn-globe-spin").addEventListener("click", () => setSpin(!G.spin));
+    $("globe-pause-mini").addEventListener("click", () => setSpin(!G.spin));
+    G.applyFilter = apply;
+    const randomBtn = $("btn-globe-random");
+    if (randomBtn) randomBtn.addEventListener("click", () => ctx.openRandom());
     $("btn-globe-reset").addEventListener("click", () => {
       G.shown.clear();
       apply();
@@ -685,10 +688,32 @@
     $("globe-to-catalog").addEventListener("click", () => ctx.openCatalog());
   }
 
+  function setSpin(on) {
+    G.spin = on;
+    const big = $("btn-globe-spin"), mini = $("globe-pause-mini");
+    big.setAttribute("aria-pressed", on ? "true" : "false");
+    big.textContent = on ? "Pause rotation" : "Resume rotation";
+    mini.setAttribute("aria-pressed", on ? "true" : "false");
+    mini.textContent = on ? "Pause" : "Play";
+    mini.setAttribute("aria-label", on ? "Pause the rotation" : "Resume the rotation");
+  }
+
+  // The one stage moves between the Welcome page and the Explorer; the viewer and everything loaded stay with it.
+  function mount(hostId, lean) {
+    const host = $(hostId), stage = $("globe-stage");
+    if (!host || !stage) return;
+    if (stage.parentNode !== host) host.appendChild(stage);
+    stage.classList.toggle("is-lean", Boolean(lean));
+    G.lean = Boolean(lean);
+    if (lean && G.shown.size && G.applyFilter) { G.shown.clear(); G.applyFilter(); } // the Welcome page has no channel filter
+    setHover(null);
+    if (G.built && G.visible) requestAnimationFrame(onResize);
+  }
+
   // ---- public -------------------------------------------------------------
   function init(c) {
     // ctx: atlas, poses (Map pose_id -> pose), catalog (Map toxin_id -> entry), channelHex, ribbon, fetchPdbText(path),
-    //      escapeHtml(str), pillHtml(spotlight), openPose(id), openSpotlight(id), openCatalog()
+    //      escapeHtml(str), pillHtml(spotlight), openPose(id), openSpotlight(id), openCatalog(), openRandom()
     ctx = c;
     G.reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     buildSide();
@@ -735,5 +760,5 @@
     syncCard();
   }
 
-  window.AtlasGlobe = { init, show, hide };
+  window.AtlasGlobe = { init, show, hide, mount };
 })();
