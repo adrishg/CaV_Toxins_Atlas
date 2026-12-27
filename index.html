@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261228a" />
+  <link rel="stylesheet" href="css/styles.css?v=20261228d" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -387,37 +387,31 @@
   <section id="view-taxonomy" class="overview-container" style="display:none;">
     <div class="catalog-intro">
       <h2 class="explorer-intro-title">Catalog</h2>
-      <p class="explorer-intro-text">Browse the atlas by channel and by toxin. Pick one of the ten human Ca<sub>V</sub> channels to see its poses, filter the 205 active toxins by animal and fold, or browse and export the full data table at the bottom. Selecting a pose opens it in the 3D Explorer.</p>
+      <p class="explorer-intro-text">Browse the atlas by channel and by toxin. Browse by channel or by toxin. Pick a toxin to see all of its complexes, its sequence and disulfides, and how its interface compares across channels, then open any complex in the 3D Explorer. The full data table, with CSV export, is at the bottom.</p>
     </div>
-    <div class="overview-section-header">
-      <div>
-        <h3 class="overview-section-title">Human Ca<sub>V</sub>1.1–3.3 channels</h3>
-        <p class="overview-section-sub">Hover or click any of the 10 channel isoforms to inspect its converged Stage 2 and Stage 1 poses and binding sites</p>
+    <details class="browse-section" id="browse-channel" open>
+      <summary>
+        <span class="browse-title">Browse by channel</span>
+        <span class="browse-sub">The ten human Ca<sub>V</sub> channels. Click one to list its converged poses, then pick a toxin to see all of its complexes.</span>
+      </summary>
+      <div class="card tax-tree-shell">
+        <div class="tax-tree-canvas" id="taxonomy-channel-tree"></div>
+        <div class="tax-tree-drawer" id="taxonomy-channel-drawer">
+          <div class="empty-notice">Click a Ca<sub>V</sub> channel to list its converged poses.</div>
+        </div>
       </div>
-    </div>
+    </details>
 
-    <div class="card tax-tree-shell">
-      <div class="tax-tree-canvas" id="taxonomy-channel-tree"></div>
-      <div class="tax-tree-drawer" id="taxonomy-channel-drawer">
-        <div class="empty-notice">Hover or click any Ca<sub>V</sub> channel node to explore its converged poses.</div>
-      </div>
-    </div>
+    <details class="browse-section" id="browse-toxin" open>
+      <summary>
+        <span class="browse-title">Browse by toxin</span>
+        <span class="browse-sub">The 205 active toxins, grouped by animal and fold. Pick one to see its complexes, its sequence and disulfides, and how its interface compares across channels.</span>
+      </summary>
+      <div class="tax-animal-pills" id="tax-animal-pills"></div>
+      <div id="taxonomy-toxins-grid" class="tax-toxins-grid"></div>
+    </details>
 
-    <div class="overview-section-header" style="margin-top:28px;">
-      <div>
-        <h3 class="overview-section-title">Toxins by animal and fold (205 active)</h3>
-        <p class="overview-section-sub">Filter by animal clade or venom scaffold; click any converged toxin chip to open its 3D complex</p>
-      </div>
-      <div class="tax-animal-pills" id="tax-animal-pills">
-        <button type="button" class="tier-tab active" data-tax-animal="ALL">All animals (205)</button>
-        <button type="button" class="tier-tab" data-tax-animal="Spider">Spiders</button>
-        <button type="button" class="tier-tab" data-tax-animal="Cone snail">Cone snails</button>
-        <button type="button" class="tier-tab" data-tax-animal="Snake">Snakes</button>
-        <button type="button" class="tier-tab" data-tax-animal="Scorpion">Scorpions</button>
-        <button type="button" class="tier-tab" data-tax-animal="Other">Other</button>
-      </div>
-    </div>
-    <div id="taxonomy-toxins-grid" class="tax-toxins-grid"></div>
+    <section class="card toxin-panel" id="toxin-panel" aria-label="Toxin details" hidden></section>
 
     <div class="overview-section-header catalog-data-header">
       <div>
@@ -527,6 +521,6 @@
     </div>
   </footer>
 
-  <script src="js/app.js?v=20261227u"></script>
+  <script src="js/app.js?v=20261228e"></script>
 </body>
 </html>

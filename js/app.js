@@ -716,11 +716,7 @@
     });
 
     tbody.querySelectorAll("tr[data-catalog-tid]").forEach((tr) => {
-      tr.addEventListener("click", () => {
-        clearSpotlightBanner();
-        goToExplorer();
-        selectCatalogToxin(tr.getAttribute("data-catalog-tid"));
-      });
+      tr.addEventListener("click", () => openToxinPanel(tr.getAttribute("data-catalog-tid")));
     });
   }
 
@@ -2213,6 +2209,287 @@
     });
   }
 
+  // -------------------------------------------------------------------------
+  // Catalog: toxin detail panel (complexes across channels, toxin-only 3D, sequence, selectivity)
+  // -------------------------------------------------------------------------
+
+  const CHANNEL_ORDER = ["Cav1.1", "Cav1.2", "Cav1.3", "Cav1.4", "Cav2.1", "Cav2.2", "Cav2.3", "Cav3.1", "Cav3.2", "Cav3.3"];
+  const ANIMAL_SLUG = { ALL: "all", Spider: "spider", "Cone snail": "cone-snail", Snake: "snake", Scorpion: "scorpion", Other: "other" };
+  const NOTEBOOKS = "https://github.com/adrishg/CaV_toxins/blob/main/notebooks/";
+  const CAV_LABEL = (ch) => formatCaVHtml(escapeHtml(String(ch).replace("Cav", "CaV")));
+
+  function animalIconHtml(group, cls) {
+    return '<img class="animal-icon ' + (cls || "") + '" src="assets/animals/' + (ANIMAL_SLUG[group] || "other") + '.svg" alt="" width="20" height="20" />';
+  }
+
+  async function loadSelectivity() {
+    if (!state.selectivity) {
+      try {
+        const resp = await fetch("data/selectivity.json");
+        state.selectivity = resp.ok ? await resp.json() : { poses: {}, lit: {}, calls: [], channels: [] };
+      } catch (err) {
+        state.selectivity = { poses: {}, lit: {}, calls: [], channels: [] };
+      }
+    }
+    return state.selectivity;
+  }
+
+  // "C3-C22*; C17-C39*" -> unique bridges; a bridge is "by similarity" when it only ever appears with a star
+  function parseBridges(raw) {
+    const map = new Map();
+    String(raw || "").replace(/C(\d+)\s*[-–]\s*C(\d+)(\*?)/g, (m, a, b, star) => {
+      const key = a + "-" + b;
+      const cur = map.get(key);
+      map.set(key, { a: +a, b: +b, similarity: cur ? cur.similarity && !!star : !!star });
+      return m;
+    });
+    return Array.from(map.values());
+  }
+
+  const BADGE_TEXT = {
+    Experimental: "The disulfide pattern was determined experimentally for this peptide (see the references).",
+    "By similarity": "UniProt gives this pattern by similarity to a related toxin. It was not measured for this peptide.",
+    "Model-inferred": "No connectivity is annotated for this peptide. The pattern used for modeling was inferred (see the status line).",
+  };
+
+  function referenceLinks(refs) {
+    const list = (refs || []).slice(0, 6);
+    if (!list.length) return '<p class="tp-muted">No references recorded.</p>';
+    return (
+      '<ul class="tp-refs">' +
+      list
+        .map((r) => {
+          const isDoiOnly = /^DOI:/i.test(r.pmid || "");
+          const id = isDoiOnly ? String(r.pmid).replace(/^DOI:/i, "") : r.pmid;
+          const url = isDoiOnly ? "https://doi.org/" + id : r.url || "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(id) + "/";
+          const who = r.authors ? r.authors.split(",")[0].trim() + (/et al\.?$/i.test(r.authors.split(",")[0]) ? "" : " et al.") : "Reference";
+          return (
+            '<li><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' +
+            escapeHtml(who + (r.year ? " (" + r.year + ")" : "")) +
+            "</a>" + (r.title ? " " + escapeHtml(r.title) : "") + "</li>"
+          );
+        })
+        .join("") +
+      "</ul>"
+    );
+  }
+
+  function stateLabel(p) {
+    const base = p.is_strong ? "Stage 2 · strong funnel" : p.is_stage2 ? "Stage 2 · validated" : "Stage 1 · converged";
+    return base + (p.cluster_rank > 1 ? " · 2nd pose" : "");
+  }
+
+  function sequenceTiles(seq, bridges) {
+    const bridgeOf = new Map();
+    bridges.forEach((b, i) => {
+      bridgeOf.set(b.a, i + 1);
+      bridgeOf.set(b.b, i + 1);
+    });
+    return (
+      '<div class="tp-seq">' +
+      String(seq || "")
+        .split("")
+        .map((aa, i) => {
+          const n = i + 1;
+          const isCys = aa === "C";
+          const br = bridgeOf.get(n);
+          return (
+            '<span class="tp-res' + (isCys ? " is-cys" : "") + '" title="' + aa + n + (br ? " · bridge " + br : isCys ? " · free Cys" : "") + '">' +
+            aa + '<i>' + n + "</i>" + (br ? '<b>' + br + "</b>" : "") + "</span>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+
+  async function showToxinOnly(poseId, color) {
+    const slot = document.getElementById("tp-viewer-slot");
+    const cap = document.getElementById("tp-viewer-cap");
+    if (!slot) return;
+    if (!state.toxinViewerHost) {
+      state.toxinViewerHost = document.createElement("div");
+      state.toxinViewerHost.className = "tp-viewer";
+      state.toxinViewer = $3Dmol.createViewer(state.toxinViewerHost, { backgroundColor: "#ffffff", antialias: true, cartoonQuality: 14 });
+      state.toxinViewer.setViewStyle({ style: "outline", color: "#5a5144", width: 0.02 });
+    }
+    slot.innerHTML = "";
+    if (!poseId) {
+      slot.innerHTML = '<div class="tp-viewer-empty">No converged complex yet, so there is no structure to show.</div>';
+      if (cap) cap.textContent = "";
+      return;
+    }
+    slot.appendChild(state.toxinViewerHost);
+    const pose = state.allPosesById.get(poseId);
+    try {
+      const text = await fetchPdbText(pose.pdb_file);
+      const lines = text.split("\n").filter((l) => (l.startsWith("ATOM") || l.startsWith("HETATM")) && l[21] === "A");
+      if (!lines.length) {
+        slot.innerHTML = '<div class="tp-viewer-empty">This structure has no separate toxin chain to show. Open it in the 3D Explorer.</div>';
+        if (cap) cap.textContent = "";
+        return;
+      }
+      const v = state.toxinViewer;
+      v.removeAllModels();
+      v.removeAllLabels();
+      const m = v.addModel(lines.join("\n") + "\nEND\n", "pdb");
+      m.setStyle({}, { cartoon: Object.assign({}, SMOOTH_RIBBON, { color: color || pose.hex_code, thickness: 0.45, opacity: 1.0 }) });
+      styleDisulfides(m, {}, 0.3);
+      v.resize();
+      v.zoomTo();
+      v.render();
+      if (cap) {
+        cap.innerHTML = "Toxin alone, taken from the " + CAV_LABEL(pose.channel) + " complex. Drag to rotate. Gold marks the disulfides.";
+      }
+    } catch (err) {
+      slot.innerHTML = '<div class="tp-viewer-empty">The structure could not be loaded.</div>';
+      console.error("Toxin-only viewer:", err);
+    }
+  }
+
+  function selectivityHtml(sel, toxinId, poses) {
+    const channels = sel.channels && sel.channels.length ? sel.channels : CHANNEL_ORDER;
+    const rows = poses.filter((p) => sel.poses[p.complex_id + "|" + p.cluster_rank]);
+    const lit = (sel.lit || {})[toxinId] || {};
+    const links =
+      '<p class="tp-links"><a href="' + NOTEBOOKS + '08_cross_channel_selectivity_dashboard.ipynb" target="_blank" rel="noopener">Cross-channel selectivity notebook (draft)</a>' +
+      ' · <a href="' + NOTEBOOKS + '09_same_toxin_across_channels.ipynb" target="_blank" rel="noopener">Same toxin across channels notebook</a></p>';
+    if (!rows.length) {
+      return '<p class="tp-muted">There is no converged complex for this toxin yet, so no interface to compare across channels.</p>' + links;
+    }
+    const head =
+      "<tr><th>Modeled pose</th>" +
+      channels.map((ch) => "<th>" + CAV_LABEL(ch).replace(/^CaV/, "") + "</th>").join("") +
+      "</tr>";
+    const body = rows
+      .map((p) => {
+        const rec = sel.poses[p.complex_id + "|" + p.cluster_rank];
+        const cells = channels
+          .map((ch) => {
+            const c = rec.row[ch];
+            if (!c) return "<td></td>";
+            const [chem, mapped, blocked, call, div] = c;
+            const alpha = 0.06 + 0.8 * chem;
+            const tip = (sel.calls[call] || "") + " · contact chemistry " + chem.toFixed(2) + " · " + Math.round(mapped * 100) + "% of contacts mapped" + (blocked ? " · alpha2delta would clash" : "") + (div ? " · differences: " + div : "");
+            return (
+              '<td class="sel-cell' + (call === 0 ? " is-ref" : "") + (blocked ? " is-blocked" : "") + '" style="background-color:rgba(114,31,129,' + alpha.toFixed(2) + ");color:" + (alpha > 0.5 ? "#fff" : "#27272a") + '" title="' + escapeHtml(tip) + '">' +
+              chem.toFixed(2) + (blocked ? "<sup>α2δ</sup>" : "") + "</td>"
+            );
+          })
+          .join("");
+        return "<tr><th>" + CAV_LABEL(p.channel) + " · " + escapeHtml(p.site_label || "") + (p.cluster_rank > 1 ? " (2nd pose)" : "") + " · " + (p.is_stage2 ? "S2" : "S1") + "</th>" + cells + "</tr>";
+      })
+      .join("");
+    const LIT = { active: ["active", "is-active"], partial: ["weak", "is-partial"], inactive: ["inactive", "is-inactive"], reported: ["reported", "is-reported"], none: ["no support", "is-none"] };
+    const litCells = channels
+      .map((ch) => {
+        const l = lit[ch];
+        if (!l) return '<td class="lit-cell"><span class="lit-none">·</span></td>';
+        const [label, cls] = LIT[l[0]] || LIT.reported;
+        return '<td class="lit-cell"><span class="lit-chip ' + cls + '" title="' + escapeHtml(l[1] || label) + '">' + label + "</span></td>";
+      })
+      .join("");
+    return (
+      '<div class="sel-wrap"><table class="sel-grid"><thead>' + head + "</thead><tbody>" + body +
+      '<tr class="lit-row"><th>Literature activity</th>' + litCells + "</tr></tbody></table></div>" +
+      '<p class="tp-note">Each row is one modeled pose. Each cell scores, from 0 to 1, how well the residues that contact the toxin in that pose are conserved on the channel in the column. A superscript α2δ means the pose would clash with α2δ-1 on that channel. The outlined cell is the channel the pose was modeled on. This compares interfaces; it is not a measurement of selectivity, and the analysis is still being finished.</p>' +
+      links
+    );
+  }
+
+  async function openToxinPanel(toxinId, focusPoseId) {
+    const panel = document.getElementById("toxin-panel");
+    const cat = (state.atlas.catalog || []).find((c) => c.toxin_id === toxinId);
+    if (!panel || !cat) return;
+    const tox = (state.atlas.toxins || {})[toxinId] || cat;
+    const poses = (state.atlas.poses || [])
+      .filter((p) => p.toxin_id === toxinId)
+      .sort((a, b) => CHANNEL_ORDER.indexOf(a.channel) - CHANNEL_ORDER.indexOf(b.channel) || a.cluster_rank - b.cluster_rank);
+    const bridges = parseBridges(tox.disulfides_curated);
+    const badge = tox.disulfide_source_badge || "";
+    const modeled = cat.modeled_channels || [];
+    const converged = new Set(poses.map((p) => p.channel));
+    const notConverged = CHANNEL_ORDER.filter((ch) => modeled.includes(ch) && !converged.has(ch));
+    const notModeled = CHANNEL_ORDER.filter((ch) => !modeled.includes(ch));
+    const bestId = focusPoseId || cat.best_pose_id || (poses[0] && poses[0].pose_id) || "";
+
+    const complexRows = poses
+      .map(
+        (p) =>
+          '<tr data-tp-pose="' + escapeHtml(p.pose_id) + '" class="' + (p.pose_id === bestId ? "is-focus" : "") + '">' +
+          "<td>" + CAV_LABEL(p.channel) + "</td><td>" + escapeHtml(stateLabel(p)) + "</td><td>" + escapeHtml(p.site_label || "") + "</td>" +
+          "<td>" + (p.med10_I_sc != null ? formatNum(p.med10_I_sc, 1) : "–") + "</td>" +
+          "<td>" + (p.med10_rmsBB_if != null ? formatNum(p.med10_rmsBB_if, 2) + " Å" : "–") + "</td>" +
+          "<td>" + (p.boltz_iptm != null ? formatNum(p.boltz_iptm, 2) : "–") + "</td>" +
+          '<td><button type="button" class="tp-open" data-tp-open="' + escapeHtml(p.pose_id) + '">Open in 3D Explorer</button></td></tr>'
+      )
+      .join("");
+    const expRows = ((state.atlas.experimental_benchmarks || []).filter((e) => e.toxin_id === toxinId))
+      .map(
+        (e) =>
+          '<tr data-tp-pose="' + escapeHtml(e.pose_id) + '"><td>' + CAV_LABEL(e.channel) + "</td>" +
+          '<td colspan="4">Experimental structure · PDB ' + escapeHtml(e.pdb_id) + " · " + escapeHtml(String(e.resolution_A)) + " Å cryo-EM</td><td></td>" +
+          '<td><button type="button" class="tp-open" data-tp-open="' + escapeHtml(e.pose_id) + '">Open in 3D Explorer</button></td></tr>'
+      )
+      .join("");
+    const mutedRows = notConverged
+      .map((ch) => '<tr class="is-muted"><td>' + CAV_LABEL(ch) + '</td><td colspan="6">Modeled, no converged pose yet</td></tr>')
+      .join("");
+
+    panel.innerHTML =
+      '<div class="tp-head">' +
+      '<div class="tp-title">' + animalIconHtml(cat.animal_group, "is-large") +
+      "<div>" +
+      '<div class="tp-kicker">' + escapeHtml(cat.toxin_id + " · " + (cat.animal_group || "") + " · " + (cat.scaffold_group || "")) + "</div>" +
+      '<h3 class="tp-name">' + escapeHtml(shortToxinName(cat.toxin_name)) + "</h3>" +
+      '<p class="tp-sub"><em>' + escapeHtml(cat.organism || "") + "</em>" + (cat.uniprot ? " · UniProt " + escapeHtml(String(cat.uniprot).split(";")[0]) : "") + " · Evidence tier " + escapeHtml(cat.evidence_tier || "E") + "</p>" +
+      "</div></div>" +
+      '<div class="tp-head-actions">' +
+      (bestId ? '<button type="button" class="tp-open is-primary" data-tp-open="' + escapeHtml(bestId) + '">Open best complex in 3D Explorer</button>' : "") +
+      '<button type="button" class="tp-close" aria-label="Close the toxin panel" title="Close">×</button></div></div>' +
+      '<div class="tp-grid">' +
+      '<div class="tp-col"><h4 class="tp-h">Toxin structure</h4><div id="tp-viewer-slot"></div><p class="tp-cap" id="tp-viewer-cap"></p></div>' +
+      '<div class="tp-col"><h4 class="tp-h">Complexes of this toxin</h4>' +
+      (poses.length || notConverged.length || expRows
+        ? '<table class="tp-table"><thead><tr><th>Channel</th><th>State</th><th>Site</th><th>I_sc (REU)</th><th>rmsBB_if</th><th>ipTM</th><th></th></tr></thead><tbody>' + expRows + complexRows + mutedRows + "</tbody></table>"
+        : '<p class="tp-muted">This toxin has not been modeled yet.</p>') +
+      (notModeled.length ? '<p class="tp-foot">Not modeled on: ' + notModeled.map(CAV_LABEL).join(", ") + ".</p>" : "") +
+      "</div></div>" +
+      '<div class="tp-block"><h4 class="tp-h">Sequence and disulfides</h4>' +
+      (tox.sequence ? sequenceTiles(tox.sequence, bridges) : '<p class="tp-muted">No sequence recorded.</p>') +
+      '<p class="tp-bridges">' + (bridges.length ? bridges.map((b, i) => "<span>" + (i + 1) + " · C" + b.a + "–C" + b.b + (b.similarity ? "*" : "") + "</span>").join("") : "No disulfide pattern recorded.") + "</p>" +
+      '<div class="tp-prov"><span class="tp-badge is-' + escapeHtml(badge.toLowerCase().replace(/[^a-z]+/g, "-")) + '">' + escapeHtml(badge || "Unknown") + "</span>" +
+      "<span>" + escapeHtml(tox.disulfide_status || "") + "</span></div>" +
+      '<p class="tp-note">' + escapeHtml(BADGE_TEXT[badge] || "") + (bridges.some((b) => b.similarity) ? " A * marks a bridge that is by similarity only." : "") + (tox.pdb_experimental ? " Experimental structure: " + escapeHtml(tox.pdb_experimental) + "." : "") + "</p>" +
+      referenceLinks(tox.references) + "</div>" +
+      '<div class="tp-block"><h4 class="tp-h">Selectivity <span class="tp-tag">draft</span></h4><div id="tp-selectivity"><p class="tp-muted">Loading…</p></div></div>';
+
+    state.toxinPanelFor = toxinId;
+    panel.hidden = false;
+    panel.querySelector(".tp-close").addEventListener("click", () => {
+      panel.hidden = true;
+    });
+    panel.querySelectorAll("[data-tp-open]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        clearSpotlightBanner();
+        goToExplorer();
+        selectPose(btn.getAttribute("data-tp-open"));
+      });
+    });
+    panel.querySelectorAll("tr[data-tp-pose]").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        panel.querySelectorAll("tr[data-tp-pose]").forEach((x) => x.classList.toggle("is-focus", x === tr));
+        showToxinOnly(tr.getAttribute("data-tp-pose"), cat.hex_code);
+      });
+    });
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    showToxinOnly(bestId, cat.hex_code);
+    const sel = await loadSelectivity();
+    const target = document.getElementById("tp-selectivity");
+    if (target && state.toxinPanelFor === toxinId) target.innerHTML = selectivityHtml(sel, toxinId, poses);
+  }
+
   function renderTaxonomyView(activeAnimalFilter) {
     const treeEl = document.getElementById("taxonomy-channel-tree");
     const drawerEl = document.getElementById("taxonomy-channel-drawer");
@@ -2233,6 +2510,7 @@
       treeEl.querySelectorAll(".tree-leaf-node").forEach((n) => {
         n.classList.toggle("active", n.getAttribute("data-tree-ch") === ch);
       });
+      drawerEl.scrollTop = 0;
 
       const bySite = new Map();
       for (const p of poses) {
@@ -2291,12 +2569,10 @@
         (siteSections || '<div class="empty-notice">No converged poses yet for this isoform.</div>');
 
       drawerEl.querySelectorAll("[data-tax-pose]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
+        btn.addEventListener("click", () => {
           const pid = btn.getAttribute("data-tax-pose");
-          if (!pid) return;
-          clearSpotlightBanner();
-          switchView("explorer");
-          await selectPose(pid);
+          const p = state.allPosesById.get(pid);
+          if (p) openToxinPanel(p.toxin_id, pid);
         });
       });
     }
@@ -2395,7 +2671,7 @@
     }
     treeEl.querySelectorAll(".tree-leaf-node").forEach((node) => {
       const ch = node.getAttribute("data-tree-ch");
-      node.addEventListener("mouseenter", () => showChannelDrawer(ch));
+      // click selects the channel and keeps it selected; hovering other channels on the way to a toxin changes nothing
       node.addEventListener("click", () => showChannelDrawer(ch));
     });
 
@@ -2428,6 +2704,7 @@
             '" data-tax-animal="' +
             val +
             '">' +
+            animalIconHtml(val) +
             escapeHtml(lbl) +
             " (" +
             (animCounts[val] || 0) +
@@ -2512,18 +2789,7 @@
     });
 
     toxContainer.querySelectorAll("[data-tax-toxin]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const pid = btn.getAttribute("data-tax-pose");
-        const tid = btn.getAttribute("data-tax-toxin");
-        clearSpotlightBanner();
-        if (pid) {
-          switchView("explorer");
-          await selectPose(pid);
-        } else {
-          switchView("explorer");
-          await selectCatalogToxin(tid);
-        }
-      });
+      btn.addEventListener("click", () => openToxinPanel(btn.getAttribute("data-tax-toxin")));
     });
   }
 
@@ -2730,8 +2996,9 @@
       return;
     }
     if (item.type === "toxin") {
-      switchView("explorer");
-      await selectCatalogToxin(item.id);
+      switchView("taxonomy");
+      await openToxinPanel(item.id);
+      return;
     } else {
       await revealPose(item.id);
     }

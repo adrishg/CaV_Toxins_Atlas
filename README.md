@@ -12,7 +12,9 @@ The site is served by GitHub Pages from the `main` branch, root folder. It becom
 
 - **Overview:** the pose map with a before/after slider against the experimental structures, the funnel counts, the modeling framework and featured structural stories.
 - **3D Explorer:** 3Dmol.js viewer, pose inspector and relational explorer.
-- **Catalog:** the ten channels, the toxin catalog by animal and fold, and the filterable data table with CSV export.
+- **Catalog:** browse by channel (the phylogeny) or by toxin (grouped by animal and fold). Picking a toxin opens a panel with its complexes across channels, the toxin alone in 3D, its sequence and disulfides with their provenance, and a draft cross-channel comparison. The filterable data table with CSV export is at the bottom.
+
+Animal icons are placeholders in `assets/animals/`; replace the files and keep the names. The comparison data in `data/selectivity.json` comes from `scripts/export_selectivity.py`, which reads the analysis repository on this machine.
 
 Search: type a toxin name, T-number, UniProt ID, organism or channel (for example `calci` or `Cav2.2`) in the header box. Results are grouped into Channels, Toxins and Complexes. Use the arrow keys and `Enter` to open one.
 
