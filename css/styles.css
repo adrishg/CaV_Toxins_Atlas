@@ -3224,3 +3224,27 @@ kbd {
 .catalog-data-header { margin-top: 28px; }
 .toxin-panel { margin-bottom: 24px; }
 @media (max-width: 980px) { .tax-tree-drawer { height: 340px; } }
+
+/* ---- Disulfide connectivity arcs ---- */
+.ss-arcs { margin: 0 0 8px; }
+.ss-arcs-svg { display: block; width: 100%; height: auto; max-height: 150px; overflow: visible; }
+.ss-base { stroke: var(--border-strong); stroke-width: 1.4; }
+.ss-arcs-svg .arc-line { fill: none; stroke: #D49B00; stroke-width: 2; transition: stroke-width 0.12s ease; }
+.ss-arcs-svg .arc-line.is-sim { stroke-dasharray: 5 4; }
+.ss-arcs-svg .arc circle { fill: #B98700; }
+.ss-arcs-svg .arc text { fill: #fff; font-size: 10px; font-weight: 700; }
+.ss-arcs-svg .cys-dot { fill: #F2B705; stroke: #8A6400; stroke-width: 1; }
+.ss-arcs-svg .cys-label { fill: var(--ink-muted); font-size: 11px; }
+.ss-arcs-svg .ss-end { fill: var(--ink-muted); font-size: 11px; }
+.ss-arcs-svg .arc { cursor: default; }
+.ss-arcs-svg .arc.br-hi .arc-line { stroke: #7A5500; stroke-width: 3.4; }
+.ss-arcs-svg .arc.br-hi circle { fill: #7A5500; }
+.tp-res.br-hi { background: #FFE9A0; border-color: #B98700; }
+.tp-bridges span.br-hi { background: #FFE9A0; border-color: #B98700; }
+.seq-tile.is-cys { position: relative; }
+
+/* Below 1320 px the GitHub and Hugging Face buttons keep only their logos, so the nav never collides with them */
+@media (max-width: 1320px) and (min-width: 681px) {
+  .atlas-header .header-ext > span { display: none; }
+  .atlas-header .header-ext { padding-left: 9px; padding-right: 9px; }
+}

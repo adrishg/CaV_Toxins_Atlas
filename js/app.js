@@ -1866,6 +1866,16 @@
 
   function renderSequenceTiles(tMeta, contactData) {
     const container = document.getElementById("insp-seq-tiles");
+    const arcsEl = document.getElementById("insp-ss-arcs");
+    if (arcsEl) {
+      const fromModel = contactData && contactData.disulfides && contactData.disulfides.length;
+      const br = fromModel
+        ? contactData.disulfides.map((d) => ({ a: d.res1, b: d.res2, similarity: false }))
+        : parseBridges(tMeta.disulfides_curated);
+      const seqLen = (tMeta.sequence || "").length || (contactData && contactData.toxin_residues ? contactData.toxin_residues.length : 0);
+      arcsEl.innerHTML = disulfideArcsSvg(seqLen, br, fromModel ? contactData.disulfides.map((d) => d.dist_A) : null);
+      linkBridgeHover(arcsEl);
+    }
     const residues =
       contactData && contactData.toxin_residues && contactData.toxin_residues.length
         ? contactData.toxin_residues
@@ -2314,6 +2324,47 @@
     return Array.from(map.values());
   }
 
+  // Connectivity diagram: the sequence as a line, every Cys as a dot, and an arc joining each bridged pair.
+  // Dashed arcs are bridges that are by similarity only. A bridge number sits at the top of each arc.
+  function disulfideArcsSvg(len, bridges, dists) {
+    if (!len || !bridges.length) return "";
+    const X0 = 16, X1 = 984;
+    const px = (n) => X0 + ((n - 0.5) / len) * (X1 - X0);
+    const ry = (b) => 16 + 76 * (Math.abs(b.b - b.a) / len);
+    const maxRy = Math.max(...bridges.map(ry));
+    const H = Math.ceil(maxRy + 52);
+    const base = H - 36;
+    const cys = new Set();
+    bridges.forEach((b) => { cys.add(b.a); cys.add(b.b); });
+    const arcs = bridges
+      .map((b, i) => {
+        const x1 = px(Math.min(b.a, b.b)), x2 = px(Math.max(b.a, b.b));
+        const r = ry(b);
+        const d = dists && dists[i] ? " · " + dists[i] + " Å in the model" : "";
+        return (
+          '<g class="arc" data-br="' + (i + 1) + '"><title>' + "Bridge " + (i + 1) + ": C" + b.a + "–C" + b.b + (b.similarity ? " (by similarity)" : "") + d + "</title>" +
+          '<path d="M' + x1.toFixed(1) + " " + base + " A" + ((x2 - x1) / 2).toFixed(1) + " " + r.toFixed(1) + " 0 0 1 " + x2.toFixed(1) + " " + base + '" class="arc-line' + (b.similarity ? " is-sim" : "") + '"/>' +
+          '<circle cx="' + ((x1 + x2) / 2).toFixed(1) + '" cy="' + (base - r).toFixed(1) + '" r="8"/>' +
+          '<text x="' + ((x1 + x2) / 2).toFixed(1) + '" y="' + (base - r + 3.4).toFixed(1) + '" text-anchor="middle">' + (i + 1) + "</text></g>"
+        );
+      })
+      .join("");
+    const dots = Array.from(cys)
+      .sort((a, b) => a - b)
+      .map((n, i, all) => {
+        // neighbouring Cys (C52, C53) would print their labels on top of each other, so the second one drops a line
+        const close = i > 0 && px(n) - px(all[i - 1]) < 30;
+        const lower = close && !(i > 1 && px(all[i - 1]) - px(all[i - 2]) < 30 && false);
+        return '<circle cx="' + px(n).toFixed(1) + '" cy="' + base + '" r="4.2" class="cys-dot"/><text x="' + px(n).toFixed(1) + '" y="' + (base + (lower ? 30 : 17)) + '" text-anchor="middle" class="cys-label">C' + n + "</text>";
+      })
+      .join("");
+    return (
+      '<svg class="ss-arcs-svg" viewBox="0 0 1000 ' + H + '" role="img" aria-label="Disulfide connectivity" preserveAspectRatio="xMidYMid meet">' +
+      '<line x1="' + X0 + '" y1="' + base + '" x2="' + X1 + '" y2="' + base + '" class="ss-base"/>' + arcs + dots +
+      '<text x="' + X0 + '" y="' + (base + 17) + '" class="ss-end">1</text><text x="' + X1 + '" y="' + (base + 17) + '" text-anchor="end" class="ss-end">' + len + "</text></svg>"
+    );
+  }
+
   const BADGE_TEXT = {
     Experimental: "The disulfide pattern was determined experimentally for this peptide (see the references).",
     "By similarity": "UniProt gives this pattern by similarity to a related toxin. It was not measured for this peptide.",
@@ -2362,7 +2413,7 @@
           const isCys = aa === "C";
           const br = bridgeOf.get(n);
           return (
-            '<span class="tp-res' + (isCys ? " is-cys" : "") + '" title="' + aa + n + (br ? " · bridge " + br : isCys ? " · free Cys" : "") + '">' +
+            '<span class="tp-res' + (isCys ? " is-cys" : "") + '"' + (br ? ' data-br="' + br + '"' : "") + ' title="' + aa + n + (br ? " · bridge " + br : isCys ? " · free Cys" : "") + '">' +
             aa + '<i>' + n + "</i>" + (br ? '<b>' + br + "</b>" : "") + "</span>"
           );
         })
@@ -2471,6 +2522,18 @@
     );
   }
 
+  // Hovering an arc, a Cys tile or a bridge chip highlights the same bridge everywhere in the container.
+  function linkBridgeHover(root) {
+    if (root._bridgeHover) return;
+    root._bridgeHover = true;
+    const mark = (n) => root.querySelectorAll("[data-br]").forEach((el) => el.classList.toggle("br-hi", n != null && el.getAttribute("data-br") === n));
+    root.addEventListener("mouseover", (e) => {
+      const t = e.target.closest ? e.target.closest("[data-br]") : null;
+      mark(t ? t.getAttribute("data-br") : null);
+    });
+    root.addEventListener("mouseleave", () => mark(null));
+  }
+
   async function openToxinPanel(toxinId, focusPoseId) {
     const panel = document.getElementById("toxin-panel");
     const cat = (state.atlas.catalog || []).find((c) => c.toxin_id === toxinId);
@@ -2530,8 +2593,8 @@
       (notModeled.length ? '<p class="tp-foot">Not modeled on: ' + notModeled.map(CAV_LABEL).join(", ") + ".</p>" : "") +
       "</div></div>" +
       '<div class="tp-block"><h4 class="tp-h">Sequence and disulfides</h4>' +
-      (tox.sequence ? sequenceTiles(tox.sequence, bridges) : '<p class="tp-muted">No sequence recorded.</p>') +
-      '<p class="tp-bridges">' + (bridges.length ? bridges.map((b, i) => "<span>" + (i + 1) + " · C" + b.a + "–C" + b.b + (b.similarity ? "*" : "") + "</span>").join("") : "No disulfide pattern recorded.") + "</p>" +
+      (tox.sequence ? '<div class="ss-arcs">' + disulfideArcsSvg(tox.sequence.length, bridges) + "</div>" + sequenceTiles(tox.sequence, bridges) : '<p class="tp-muted">No sequence recorded.</p>') +
+      '<p class="tp-bridges">' + (bridges.length ? bridges.map((b, i) => '<span data-br="' + (i + 1) + '">' + (i + 1) + " · C" + b.a + "–C" + b.b + (b.similarity ? "*" : "") + "</span>").join("") : "No disulfide pattern recorded.") + "</p>" +
       '<div class="tp-prov"><span class="tp-badge is-' + escapeHtml(badge.toLowerCase().replace(/[^a-z]+/g, "-")) + '">' + escapeHtml(badge || "Unknown") + "</span>" +
       "<span>" + escapeHtml(tox.disulfide_status || "") + "</span></div>" +
       '<p class="tp-note">' + escapeHtml(BADGE_TEXT[badge] || "") + (bridges.some((b) => b.similarity) ? " A * marks a bridge that is by similarity only." : "") + (tox.pdb_experimental ? " Experimental structure: " + escapeHtml(tox.pdb_experimental) + "." : "") + "</p>" +
@@ -2540,6 +2603,7 @@
 
     state.toxinPanelFor = toxinId;
     panel.hidden = false;
+    linkBridgeHover(panel);
     panel.querySelector(".tp-close").addEventListener("click", () => {
       panel.hidden = true;
     });
@@ -2854,8 +2918,8 @@
             "</button>"
           );
         };
-        const visibleChips = sortedItems.slice(0, 28).map(renderChip).join("");
-        const hiddenChips = sortedItems.slice(28).map(renderChip).join("");
+        const visibleChips = sortedItems.slice(0, 12).map(renderChip).join("");
+        const hiddenChips = sortedItems.slice(12).map(renderChip).join("");
 
         return (
           '<div class="tax-tox-card">' +
