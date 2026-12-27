@@ -3109,3 +3109,7 @@ kbd {
 .atlas-header .header-ext .ico { width: 15px; height: 15px; }
 .atlas-header .header-ext .ico-hf { width: 17px; height: 16px; }
 .atlas-header .header-soon .ico-hf { opacity: 0.55; filter: grayscale(0.3); }
+
+/* data table now lives at the bottom of the Catalog */
+.catalog-data-header { margin-top: 44px; }
+#catalog-table { margin-top: 12px; }

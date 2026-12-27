@@ -710,6 +710,7 @@
     tbody.querySelectorAll("tr[data-pose-id]").forEach((tr) => {
       tr.addEventListener("click", () => {
         clearSpotlightBanner();
+        goToExplorer();
         selectPose(tr.getAttribute("data-pose-id"));
       });
     });
@@ -717,6 +718,7 @@
     tbody.querySelectorAll("tr[data-catalog-tid]").forEach((tr) => {
       tr.addEventListener("click", () => {
         clearSpotlightBanner();
+        goToExplorer();
         selectCatalogToxin(tr.getAttribute("data-catalog-tid"));
       });
     });
@@ -865,6 +867,58 @@
     model.setStyle(Object.assign({}, base, { resn: cys, atom: ["SG"] }), { sphere: { color: DISULFIDE_GOLD, radius: radius * 1.7 } }, true);
   }
 
+  // Short stretches of the channel (<= 25 residues) that touch no other part of the protein are left over
+  // from the truncated constructs. Drawn as ribbons they look like small objects floating in space, so they
+  // are hidden. A stretch is kept when any of its atoms is within 4.5 A of another part of the protein.
+  function hideFloatingFragments(model) {
+    const MAX_LEN = 25;
+    const TOUCH = 4.5;
+    const cell = TOUCH;
+    const atoms = model.selectedAtoms({ chain: ["B", "D"] });
+    if (!atoms.length) return [];
+    const grid = new Map();
+    const key = (x, y, z) => Math.floor(x / cell) + "," + Math.floor(y / cell) + "," + Math.floor(z / cell);
+    atoms.forEach((a) => {
+      const k = key(a.x, a.y, a.z);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(a);
+    });
+    const touchesOther = (a, frag) => {
+      const cx = Math.floor(a.x / cell), cy = Math.floor(a.y / cell), cz = Math.floor(a.z / cell);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+        const bucket = grid.get(cx + i + "," + (cy + j) + "," + (cz + k));
+        if (!bucket) continue;
+        for (const b of bucket) {
+          if (b.chain === frag.chain && b.resi >= frag.start && b.resi <= frag.end) continue;
+          if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= TOUCH) return true;
+        }
+      }
+      return false;
+    };
+    const hidden = [];
+    for (const chain of ["B", "D"]) {
+      const cas = atoms.filter((a) => a.chain === chain && a.atom === "CA");
+      if (!cas.length) continue;
+      const segs = [[cas[0]]];
+      for (let i = 1; i < cas.length; i++) {
+        const p = cas[i - 1], q = cas[i];
+        if (q.resi - p.resi !== 1 || Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 4.3) segs.push([q]);
+        else segs[segs.length - 1].push(q);
+      }
+      for (const seg of segs) {
+        if (seg.length > MAX_LEN) continue;
+        const frag = { chain, start: seg[0].resi, end: seg[seg.length - 1].resi };
+        const fragAtoms = atoms.filter((a) => a.chain === chain && a.resi >= frag.start && a.resi <= frag.end);
+        if (fragAtoms.some((a) => touchesOther(a, frag))) continue;
+        const resi = [];
+        for (let r = frag.start; r <= frag.end; r++) resi.push(r);
+        model.setStyle({ chain, resi }, {});
+        hidden.push(frag);
+      }
+    }
+    return hidden;
+  }
+
   function apply3DStyling() {
     if (!state.viewer || !state.primaryModel) return;
     const pose = state.allPosesById.get(state.activePoseId);
@@ -910,6 +964,8 @@
     } else {
       pModel.setStyle({ chain: "D" }, {});
     }
+
+    state.hiddenFragments = hideFloatingFragments(pModel);
 
     // Glycans (chain G, NAG). A sugar is drawn only when its C1 is bonded to an Asn ND2 in the model
     // (<= 2.6 A), together with that Asn side chain, so nothing floats free. Sugars on alpha2delta are
@@ -2454,7 +2510,7 @@
           switchView("explorer");
           await selectPose(pid);
         } else {
-          openExplorerWith("catalog", "ALL");
+          switchView("explorer");
           await selectCatalogToxin(tid);
         }
       });
@@ -2618,15 +2674,18 @@
     const pose = state.allPosesById.get(poseId);
     if (!pose) return;
     clearSpotlightBanner();
-    if (pose.is_exp) {
-      switchView("explorer");
-    } else {
-      openExplorerWith(pose.is_stage2 ? "stage2" : "stage1", "ALL");
-    }
+    switchView("explorer");
     await selectPose(poseId);
   }
 
-  function openExplorerWith(tier, channel) {
+  // Show the Explorer from the top of the page.
+  function goToExplorer() {
+    switchView("explorer");
+    window.scrollTo(0, 0);
+  }
+
+  // Show the Catalog with the data table on a tier and channel, and bring the table into view.
+  function openCatalogWith(tier, channel) {
     state.searchQuery = "";
     state.channelFilter = channel || "ALL";
     state.siteFilter = "ALL";
@@ -2641,8 +2700,11 @@
     setVal("filter-site", "ALL");
     setVal("filter-scaffold", "ALL");
     setVal("filter-animal", "ALL");
-    switchView("explorer");
+    switchView("taxonomy");
     setTierFilter(tier);
+    requestAnimationFrame(() => {
+      document.getElementById("catalog-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }
 
   async function activateGlobalItem(item) {
@@ -2654,9 +2716,11 @@
     }
     closeGlobalResults();
     if (item.type === "channel") {
-      openExplorerWith("stage1", item.id);
-    } else if (item.type === "toxin") {
-      openExplorerWith("catalog", "ALL");
+      openCatalogWith("stage1", item.id);
+      return;
+    }
+    if (item.type === "toxin") {
+      switchView("explorer");
       await selectCatalogToxin(item.id);
     } else {
       await revealPose(item.id);
@@ -3120,8 +3184,7 @@
           ex.addEventListener("click", () => {
             close();
             pinned = null;
-            openExplorerWith("stage2", "ALL");
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            goToExplorer();
           });
           actions.insertBefore(ex, actions.firstChild);
         }
@@ -3247,10 +3310,7 @@
       btnLaunch.addEventListener("click", () => switchView("explorer"));
     }
     document.querySelectorAll("[data-ov-tier]").forEach((card) => {
-      card.addEventListener("click", () => {
-        switchView("explorer");
-        setTierFilter(card.getAttribute("data-ov-tier"));
-      });
+      card.addEventListener("click", () => openCatalogWith(card.getAttribute("data-ov-tier"), "ALL"));
     });
 
     // Tier tabs & pipeline cards
@@ -3258,10 +3318,7 @@
       btn.addEventListener("click", () => setTierFilter(btn.getAttribute("data-tier")));
     });
     document.querySelectorAll(".counter-card[data-tier-jump]").forEach((card) => {
-      card.addEventListener("click", () => {
-        switchView("explorer");
-        setTierFilter(card.getAttribute("data-tier-jump"));
-      });
+      card.addEventListener("click", () => openCatalogWith(card.getAttribute("data-tier-jump"), "ALL"));
     });
 
     // Search & dropdown filters
