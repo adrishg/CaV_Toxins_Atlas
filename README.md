@@ -11,10 +11,10 @@ The site is served by GitHub Pages from the `main` branch, root folder. It becom
 ## What is inside
 
 - **Overview:** the pose map with a before/after slider against the experimental structures, the funnel counts, the modeling framework and featured structural stories.
-- **3D Explorer:** 3Dmol.js viewer, pose inspector and relational explorer.
+- **3D Explorer:** opens on an atlas globe, where every pose is a dot on a sphere around a CaV1.2 channel. Clicking a dot opens that complex in the 3Dmol.js viewer, with the pose inspector and relational explorer; "Atlas view" returns to the globe.
 - **Catalog:** browse by channel (the phylogeny) or by toxin (grouped by animal and fold). Picking a toxin opens a panel with its complexes across channels, the toxin alone in 3D, its sequence and disulfides with their provenance, and a draft cross-channel comparison. The filterable data table with CSV export is at the bottom.
 
-Animal icons are placeholders in `assets/animals/`; replace the files and keep the names. The comparison data in `data/selectivity.json` comes from `scripts/export_selectivity.py`, which reads the analysis repository on this machine.
+Animal icons are placeholders in `assets/animals/`; replace the files and keep the names. The comparison data in `data/selectivity.json` comes from `scripts/export_selectivity.py`, which reads the analysis repository on this machine. The globe's layout in `data/globe.json` comes from `scripts/export_globe.py`, which reads only `data/atlas_index.json`; rerun it whenever poses are added or removed.
 
 Search: type a toxin name, T-number, UniProt ID, organism or channel (for example `calci` or `Cav2.2`) in the header box. Results are grouped into Channels, Toxins and Complexes. Use the arrow keys and `Enter` to open one.
 

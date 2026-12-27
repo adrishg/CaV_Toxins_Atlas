@@ -279,6 +279,7 @@
     renderSpotlightBar();
     renderOverviewSpotlights();
     renderTaxonomyView();
+    initGlobe();
     bindEvents();
     syncToolbarButtons();
     applyFiltersAndRenderTable();
@@ -296,13 +297,7 @@
       return;
     }
 
-    // Launch default spotlight preset: Emergent Membrane Loop T059 PnTx3-6!
-    const defaultSpot = (state.atlas.spotlights || []).find((s) => s.id === "membrane_t059") || state.atlas.spotlights[0];
-    if (defaultSpot) {
-      await activateSpotlight(defaultSpot.id);
-    } else if (state.filteredRows.length > 0) {
-      await selectPose(state.filteredRows[0].pose_id);
-    }
+    // No pose is preloaded: the Explorer opens on the atlas globe, and a pose loads when someone picks one.
   }
 
   // Deep link: #pose=<pose_id> opens the explorer on that pose
@@ -311,7 +306,55 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
 
+  // The Explorer has two screens. "globe" is the atlas: every pose is a dot on a sphere around the channel.
+  // "pose" is the viewer for one complex. Menu clicks open the globe; picking a pose, an example or a table row opens
+  // the viewer, so those callers set the mode right after they switch views.
+  function setExplorerMode(mode) {
+    state.explorerMode = mode;
+    const g = document.getElementById("explorer-globe");
+    const p = document.getElementById("explorer-pose");
+    if (g) g.hidden = mode !== "globe";
+    if (p) p.hidden = mode !== "pose";
+    if (mode === "globe" && readPoseFromHash()) history.replaceState(null, "", location.pathname + location.search);
+    syncGlobe();
+    if (mode === "pose" && state.viewer) {
+      requestAnimationFrame(() => {
+        state.viewer.resize();
+        orientCamera(state.lastCameraView || "side");
+      });
+    }
+  }
+
+  // The globe turns and draws only while it is on screen.
+  function syncGlobe() {
+    if (!window.AtlasGlobe) return;
+    if (state.view === "explorer" && state.explorerMode === "globe") window.AtlasGlobe.show();
+    else window.AtlasGlobe.hide();
+  }
+
+  function initGlobe() {
+    if (!window.AtlasGlobe) return;
+    const catalog = new Map(((state.atlas && state.atlas.catalog) || []).map((c) => [c.toxin_id, c]));
+    window.AtlasGlobe.init({
+      atlas: state.atlas,
+      poses: state.allPosesById,
+      catalog,
+      channelHex: ISOFORM_DISPLAY_HEX,
+      ribbon: SMOOTH_RIBBON,
+      fetchPdbText,
+      escapeHtml,
+      pillHtml: (sp) => formatCaVHtml(escapeHtml(sp.pill)),
+      openPose: (id) => revealPose(id),
+      openSpotlight: (id) => {
+        setExplorerMode("pose");
+        activateSpotlight(id);
+      },
+      openCatalog: () => switchView("taxonomy"),
+    });
+  }
+
   function switchView(viewName) {
+    state.view = viewName;
     const ov = document.getElementById("view-overview");
     const ex = document.getElementById("view-explorer");
     const tx = document.getElementById("view-taxonomy");
@@ -321,12 +364,8 @@
     document.querySelectorAll(".nav-tab[data-view]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-view") === viewName);
     });
-    if (viewName === "explorer" && state.viewer) {
-      requestAnimationFrame(() => {
-        state.viewer.resize();
-        orientCamera(state.lastCameraView || "side");
-      });
-    }
+    if (viewName === "explorer") setExplorerMode("globe");
+    else syncGlobe();
   }
 
   function renderOverviewSpotlights() {
@@ -406,6 +445,7 @@
   async function activateSpotlight(spotlightId) {
     const sp = (state.atlas.spotlights || []).find((s) => s.id === spotlightId);
     if (!sp) return;
+    setExplorerMode("pose");
 
     state.activeSpotlightId = sp.id;
     state.showMembrane = Boolean(sp.show_membrane);
@@ -3118,12 +3158,14 @@
     if (!pose) return;
     clearSpotlightBanner();
     switchView("explorer");
+    setExplorerMode("pose");
     await selectPose(poseId);
   }
 
   // Show the Explorer from the top of the page.
   function goToExplorer() {
     switchView("explorer");
+    setExplorerMode("pose");
     window.scrollTo(0, 0);
   }
 
@@ -3880,6 +3922,10 @@
       const allActive = companions.length > 0 && companions.every((c) => state.overlayIds.has(c.pose_id));
       await toggleOverlaysInPlace(allActive ? new Set() : new Set(companions.map((c) => c.pose_id)));
     });
+
+    // Back to the atlas globe from the viewer
+    const backBtn = document.getElementById("btn-back-globe");
+    if (backBtn) backBtn.addEventListener("click", () => setExplorerMode("globe"));
 
     // Spotlight close button
     document.getElementById("story-close").addEventListener("click", () => {
