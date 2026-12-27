@@ -276,10 +276,16 @@
     syncToolbarButtons();
     applyFiltersAndRenderTable();
 
+    // Editing #pose=<id> by hand (or following a link on an open page) loads that pose.
+    // loadPoseScene writes the hash with replaceState, which does not fire this event.
+    window.addEventListener("hashchange", () => {
+      const id = readPoseFromHash();
+      if (id && id !== state.activePoseId && state.allPosesById.has(id)) revealPose(id);
+    });
+
     const deepPoseId = readPoseFromHash();
     if (deepPoseId && state.allPosesById.has(deepPoseId)) {
-      switchView("explorer");
-      await selectPose(deepPoseId);
+      await revealPose(deepPoseId);
       return;
     }
 
@@ -1643,7 +1649,11 @@
           firstAuth += " et al.";
         }
         const auth = escapeHtml(firstAuth);
-        const url = r.url || "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(r.pmid) + "/";
+        const isDoiOnly = /^DOI:/i.test(r.pmid || "");
+        const refId = isDoiOnly ? String(r.pmid).replace(/^DOI:/i, "") : r.pmid;
+        const url = isDoiOnly
+          ? "https://doi.org/" + refId
+          : r.url || "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(r.pmid) + "/";
         return (
           '<div class="ref-item">' +
           '<a href="' +
@@ -1651,8 +1661,8 @@
           '" target="_blank" rel="noopener" class="ref-link">' +
           auth +
           yr +
-          " · PMID " +
-          escapeHtml(r.pmid) +
+          (isDoiOnly ? " · DOI " : " · PMID ") +
+          escapeHtml(refId) +
           "</a>" +
           (r.title ? '<div class="ref-title">' + escapeHtml(r.title) + "</div>" : "") +
           (r.journal ? '<div class="ref-journal">' + escapeHtml(r.journal) + "</div>" : "") +
@@ -2576,6 +2586,20 @@
     if (input) input.setAttribute("aria-expanded", "false");
   }
 
+  // Open the Explorer on the tab that actually lists this pose, drop any stale
+  // spotlight banner, then load the pose. Used by deep links, search and the top view.
+  async function revealPose(poseId) {
+    const pose = state.allPosesById.get(poseId);
+    if (!pose) return;
+    clearSpotlightBanner();
+    if (pose.is_exp) {
+      switchView("explorer");
+    } else {
+      openExplorerWith(pose.is_stage2 ? "stage2" : "stage1", "ALL");
+    }
+    await selectPose(poseId);
+  }
+
   function openExplorerWith(tier, channel) {
     state.searchQuery = "";
     state.channelFilter = channel || "ALL";
@@ -2609,8 +2633,7 @@
       openExplorerWith("catalog", "ALL");
       await selectCatalogToxin(item.id);
     } else {
-      openExplorerWith("stage1", "ALL");
-      await selectPose(item.id);
+      await revealPose(item.id);
     }
     document.querySelector(".viewer-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -2790,8 +2813,7 @@
   }
 
   async function openPoseFromTopView(p) {
-    openExplorerWith(p.s2 ? "stage2" : "stage1", "ALL");
-    await selectPose(p.id);
+    await revealPose(p.id);
     document.querySelector(".viewer-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 

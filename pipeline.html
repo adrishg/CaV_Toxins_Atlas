@@ -48,7 +48,24 @@
   .detail figure img { width:100%; height:auto; border:1px solid #eee; border-radius:4px; display:block; }
   .detail figcaption { font-size:12px; color:var(--muted); margin-top:4px; line-height:1.4; }
   .legend { font-size:12px; color:var(--muted); margin:10px 0 0; }
-  @media (max-width:1000px){ .grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } svg.links{ display:none; } .detail{ grid-template-columns:1fr; } }
+  .tip { max-width:calc(100vw - 32px); }
+  @media (max-width:1000px){
+    .grid{ grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:12px; row-gap:14px; }
+    .grid > *{ grid-column:auto !important; grid-row:auto !important; }
+    .grid > .fig{ grid-column:1 / -1 !important; }
+    svg.links{ display:none; }
+    .detail{ grid-template-columns:1fr; }
+    /* read top to bottom in pipeline order; each plot follows its step */
+    [data-id="a"]{order:1} [data-id="split"]{order:2} [data-id="tf"]{order:3} [data-id="boltz"]{order:4}
+    [data-id="filter"]{order:5} .fig[data-img="filter"]{order:6}
+    [data-id="conv"]{order:7} .fig[data-img="conv"]{order:8}
+    [data-id="pose"]{order:9} .fig[data-img="pose"]{order:10}
+    [data-id="medoid"]{order:11} [data-id="relax"]{order:12}
+    [data-id="route"]{order:13} .fig[data-img="loop"]{order:14}
+    [data-id="funnel"]{order:15} .fig[data-img="heat"]{order:16}
+    [data-id="lowconf"]{order:17} [data-id="stage2"]{order:18}
+  }
+  @media (max-width:560px){ .grid{ grid-template-columns:minmax(0,1fr); } }
 </style>
 </head>
 <body>
@@ -263,6 +280,8 @@ figs.forEach(function(f){
 document.addEventListener("keydown", function(e){ if (e.key === "Escape") { pinned = null; nodes.forEach(function(x){ x.classList.remove("on"); }); hideTip(); } });
 window.addEventListener("resize", drawLinks);
 window.addEventListener("load", drawLinks);
+// Plots load after the page, which grows the grid and moves the boxes: redraw on every size change.
+if (window.ResizeObserver) new ResizeObserver(drawLinks).observe(grid);
 drawLinks();
 fill("a");
 </script>
