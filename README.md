@@ -8,9 +8,9 @@ The site is served by GitHub Pages from the `main` branch, root folder. It becom
 
 ## What is inside
 
-- **Overview:** the pipeline, funnel counts and featured structural stories.
+- **Overview:** the pose map with a before/after slider against the experimental structures, the funnel counts, the modeling framework and featured structural stories.
 - **3D Explorer:** 3Dmol.js viewer, pose inspector, relational explorer and a filterable table.
-- **Taxonomy:** channel phylogeny and the toxin catalog by animal and fold.
+- **Catalog:** the ten channels and the toxin catalog by animal and fold.
 
 Search: type a toxin name, T-number, UniProt ID, organism or channel (for example `calci` or `Cav2.2`) in the header box. Results are grouped into Channels, Toxins and Complexes. Use the arrow keys and `Enter` to open one.
 

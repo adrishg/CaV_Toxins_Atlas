@@ -1305,8 +1305,13 @@
     const alignNote = contactData
       ? "α1 core RMSD " + contactData.opm_align_rmsd_A + " Å (" + contactData.opm_align_inliers + " Cα) to Cav12_8fd7"
       : "Unified Cav12_8fd7 OPM Frame";
-    document.getElementById("vp-subtitle").textContent =
-      (pose.detailed_site || pose.site_label || "Extracellular") + " · " + pose.source_kind + " · " + alignNote;
+    document.getElementById("vp-subtitle").textContent = (
+      pose.is_exp
+        ? ["Experimental structure (PDB " + pose.pdb_id + ", " + pose.resolution_A + " Å)", alignNote]
+        : [pose.detailed_site || pose.site_label || "Extracellular", pose.source_kind, alignNote]
+    )
+      .filter(Boolean)
+      .join(" · ");
 
     const chColor = ISOFORM_DISPLAY_HEX[pose.channel] || "#3f3f46";
     const badgesEl = document.getElementById("vp-badges");
@@ -2702,7 +2707,13 @@
     yt.textContent = "Top view y (Å)";
 
     // dots
-    const dotsLayer = make("g", { class: "topview-dots" }, svg);
+    // Before/after slider: the atlas shows to the right of the handle, the experimental structures to its left.
+    const sliderDefs = make("defs", {}, svg);
+    const clipAtlas = make("rect", { x: -96, y: -96, width: 192, height: 192 }, make("clipPath", { id: "topview-clip-atlas" }, sliderDefs));
+    const clipExp = make("rect", { x: -96, y: -96, width: 0, height: 192 }, make("clipPath", { id: "topview-clip-exp" }, sliderDefs));
+    const atlasGroup = make("g", { "clip-path": "url(#topview-clip-atlas)" }, svg);
+    const dotsLayer = make("g", { class: "topview-dots" }, atlasGroup);
+    const expLayer = make("g", { class: "topview-dots topview-exp", "clip-path": "url(#topview-clip-exp)" }, svg);
     const byChannel = {};
     const dots = [];
 
@@ -2735,7 +2746,9 @@
       name.append(dot, document.createTextNode(p.n));
       const meta = document.createElement("p");
       meta.className = "topview-readout-meta";
-      meta.textContent = `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "Stage 2, FlexPepDock validated" : "Stage 1, converged"}`;
+      meta.textContent = p.exp
+        ? `${p.t} · ${chName(p.ch)} · experimental structure\nPDB ${p.pdb} · ${p.res} Å cryo-EM`
+        : `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "Stage 2, FlexPepDock validated" : "Stage 1, converged"}`;
       meta.style.whiteSpace = "pre-line";
       readout.append(kicker, name, meta);
       if (locked && d === locked) {
@@ -2757,6 +2770,7 @@
         d.node.classList.add("is-locked");
         d.node.setAttribute("aria-pressed", "true");
         lockRing.setAttribute("transform", `translate(${d.p.x} ${d.p.y})`);
+        lockRing.setAttribute("clip-path", d.p.exp ? "url(#topview-clip-exp)" : "url(#topview-clip-atlas)");
         lockRing.setAttribute("visibility", "visible");
       } else {
         lockRing.setAttribute("visibility", "hidden");
@@ -2768,19 +2782,20 @@
       renderReadout();
     };
 
-    data.poses.forEach((p) => {
-      byChannel[p.ch] = (byChannel[p.ch] || 0) + 1;
+    const addDot = (p, parent) => {
+      if (!p.exp) byChannel[p.ch] = (byChannel[p.ch] || 0) + 1;
       const color = p.c || "#71717a";
       const g = make("g", {
-        class: "topview-dot",
+        class: "topview-dot" + (p.exp ? " is-exp" : ""),
         transform: `translate(${p.x} ${p.y})`,
         tabindex: 0,
         role: "button",
         "aria-pressed": "false",
-        "aria-label": `${p.n}, ${chName(p.ch)}. Select`,
-      }, dotsLayer);
-      make("circle", { class: "hit", r: 2.4 }, g);
-      if (p.rk === 1) make("circle", { class: "mark", r: 1.5, fill: color }, g);
+        "aria-label": p.exp ? `${p.n}, ${chName(p.ch)}, experimental structure ${p.pdb}. Select` : `${p.n}, ${chName(p.ch)}. Select`,
+      }, parent);
+      make("circle", { class: "hit", r: 2.6 }, g);
+      if (p.exp) make("rect", { class: "mark", x: -1.9, y: -1.9, width: 3.8, height: 3.8, fill: color }, g);
+      else if (p.rk === 1) make("circle", { class: "mark", r: 1.5, fill: color }, g);
       else make("polygon", { class: "mark", points: "0,-2.1 1.9,1.35 -1.9,1.35", fill: color }, g);
       const d = { p, node: g };
       dots.push(d);
@@ -2792,9 +2807,73 @@
       g.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setLocked(locked === d ? null : d); }
       });
+    };
+    data.poses.forEach((p) => addDot(p, dotsLayer));
+
+    // The experimental structures come from the atlas index: only three toxin-channel complexes are known.
+    const catById = new Map(((state.atlas && state.atlas.catalog) || []).map((c) => [c.toxin_id, c]));
+    const expPoses = ((state.atlas && state.atlas.experimental_benchmarks) || []).map((e) => {
+      const c = catById.get(e.toxin_id) || {};
+      return { id: e.pose_id, t: e.toxin_id, n: c.toxin_name || e.toxin_id, ch: e.channel, rk: 1, site: "Experimental structure",
+        s2: false, c: c.hex_code || "#71717a", x: e.com_xyz[0], y: -e.com_xyz[1], exp: true, pdb: e.pdb_id, res: e.resolution_A };
+    });
+    expPoses.forEach((p) => addDot(p, expLayer));
+
+    // slider handle: drag, or use the arrow keys when it has focus
+    const sliderG = make("g", { class: "topview-slider", role: "slider", tabindex: 0, "aria-label": "Compare the experimental structures with the atlas",
+      "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": 0, "aria-valuetext": "Atlas only" }, svg);
+    make("line", { class: "topview-slider-line", x1: 0, y1: -H, x2: 0, y2: H }, sliderG);
+    make("rect", { class: "topview-slider-hit", x: -7, y: -H, width: 14, height: 2 * H }, sliderG);
+    make("circle", { class: "topview-slider-knob", cx: 0, cy: 0, r: 5.2 }, sliderG);
+    make("path", { class: "topview-slider-arrow", d: "M-1.3 -1.8 L-3 0 L-1.3 1.8 M1.3 -1.8 L3 0 L1.3 1.8" }, sliderG);
+    const tagL = document.createElement("span");
+    tagL.className = "tv-tag tv-tag-left";
+    tagL.textContent = `Experimental structures · ${expPoses.length}`;
+    const tagR = document.createElement("span");
+    tagR.className = "tv-tag tv-tag-right";
+    tagR.textContent = `Atlas · ${data.poses.length} poses`;
+    let sliderV = 0;
+    const setSlider = (v) => {
+      sliderV = Math.max(0, Math.min(1, v));
+      const sx = -H + sliderV * 2 * H;
+      sliderG.setAttribute("transform", `translate(${sx} 0)`);
+      clipAtlas.setAttribute("x", sx);
+      clipAtlas.setAttribute("width", 96 - sx);
+      clipExp.setAttribute("width", sx + 96);
+      sliderG.setAttribute("aria-valuenow", Math.round(sliderV * 100));
+      sliderG.setAttribute("aria-valuetext", sliderV < 0.03 ? "Atlas only" : sliderV > 0.97 ? "Experimental structures only" : "Comparing both");
+      tagL.style.opacity = sliderV > 0.22 ? "1" : "0";
+      tagR.style.opacity = sliderV < 0.78 ? "1" : "0";
+      const hint = document.getElementById("topview-hint");
+      if (hint) hint.style.opacity = sliderV > 0.03 ? "0.55" : "1";
+    };
+    const moveTo = (clientX) => {
+      const r = svg.getBoundingClientRect();
+      const x = -96 + ((clientX - r.left) / r.width) * 192;
+      setSlider((x + H) / (2 * H));
+    };
+    sliderG.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sliderG.setPointerCapture(e.pointerId);
+      sliderG.classList.add("is-dragging");
+      moveTo(e.clientX);
+    });
+    sliderG.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    sliderG.addEventListener("pointermove", (e) => { if (sliderG.hasPointerCapture(e.pointerId)) moveTo(e.clientX); });
+    const endDrag = (e) => { sliderG.classList.remove("is-dragging"); if (sliderG.hasPointerCapture(e.pointerId)) sliderG.releasePointerCapture(e.pointerId); };
+    sliderG.addEventListener("pointerup", endDrag);
+    sliderG.addEventListener("pointercancel", endDrag);
+    sliderG.addEventListener("keydown", (e) => {
+      const step = e.shiftKey ? 0.2 : 0.05;
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); setSlider(sliderV + step); }
+      else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); setSlider(sliderV - step); }
+      else if (e.key === "Home") { e.preventDefault(); setSlider(0); }
+      else if (e.key === "End") { e.preventDefault(); setSlider(1); }
     });
     stage.innerHTML = "";
     stage.appendChild(svg);
+    stage.append(tagL, tagR);
+    setSlider(0);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && locked) setLocked(null);
     });
@@ -2900,7 +2979,7 @@
     if (!stage || !wrap || !card) return;
 
     const REPO = "https://github.com/adrishg/CaV_toxins";
-    const ICON_COLAB = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.2a6.2 6.2 0 1 0 0 11.6" fill="none" stroke="#F9AB00" stroke-width="3.2" stroke-linecap="round"/><path d="M14.5 6.2a6.2 6.2 0 1 1 0 11.6" fill="none" stroke="#E8710A" stroke-width="3.2" stroke-linecap="round"/></svg>';
+    const ICON_COLAB = '<svg class="ico ico-colab" viewBox="-2 0 28 24" aria-hidden="true"><path fill="#e8710a" d="M1.977,16.77c-2.667-2.277-2.605-7.079,0-9.357C2.919,8.057,3.522,9.075,4.49,9.691c-1.152,1.6-1.146,3.201-0.004,4.803C3.522,15.111,2.918,16.126,1.977,16.77z"/><path fill="#f9ab00" d="M12.257,17.114c-1.767-1.633-2.485-3.658-2.118-6.02c0.451-2.91,2.139-4.893,4.946-5.678c2.565-0.718,4.964-0.217,6.878,1.819c-0.884,0.743-1.707,1.547-2.434,2.446C18.488,8.827,17.319,8.435,16,8.856c-2.404,0.767-3.046,3.241-1.494,5.644c-0.241,0.275-0.493,0.541-0.721,0.826C13.295,15.939,12.511,16.3,12.257,17.114z"/><path fill="#e8710a" d="M19.529,9.682c0.727-0.899,1.55-1.703,2.434-2.446c2.703,2.783,2.701,7.031-0.005,9.764c-2.648,2.674-6.936,2.725-9.701,0.115c0.254-0.814,1.038-1.175,1.528-1.788c0.228-0.285,0.48-0.552,0.721-0.826c1.053,0.916,2.254,1.268,3.6,0.83C20.502,14.551,21.151,11.927,19.529,9.682z"/><path fill="#f9ab00" d="M4.49,9.691C3.522,9.075,2.919,8.057,1.977,7.413c2.209-2.398,5.721-2.942,8.476-1.355c0.555,0.32,0.719,0.606,0.285,1.128c-0.157,0.188-0.258,0.422-0.391,0.631c-0.299,0.47-0.509,1.067-0.929,1.371C8.933,9.539,8.523,8.847,8.021,8.746C6.673,8.475,5.509,8.787,4.49,9.691z"/><path fill="#f9ab00" d="M1.977,16.77c0.941-0.644,1.545-1.659,2.509-2.277c1.373,1.152,2.85,1.433,4.45,0.499c0.332-0.194,0.503-0.088,0.673,0.19c0.386,0.635,0.753,1.285,1.181,1.89c0.34,0.48,0.222,0.715-0.253,1.006C7.84,19.73,4.205,19.188,1.977,16.77z"/></svg>';
     const ICON_GH = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
     const NB = {
       template: "CaV_Toxin_Monomer_Template_Boltz2.ipynb",

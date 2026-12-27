@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261227q" />
+  <link rel="stylesheet" href="css/styles.css?v=20261227r" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -28,7 +28,7 @@
       <nav class="view-nav" aria-label="Primary Views">
         <button type="button" class="nav-tab active" id="nav-tab-overview" data-view="overview">Overview</button>
         <button type="button" class="nav-tab" id="nav-tab-explorer" data-view="explorer">3D Explorer</button>
-        <button type="button" class="nav-tab" id="nav-tab-taxonomy" data-view="taxonomy">Taxonomy</button>
+        <button type="button" class="nav-tab" id="nav-tab-taxonomy" data-view="taxonomy">Catalog</button>
       </nav>
 
       <div class="header-tools">
@@ -62,24 +62,20 @@
           <p class="overview-caveat">
             Each pose is a structural hypothesis from modeling, not a measurement of binding or selectivity.
           </p>
-          <div class="overview-cta-row">
-            <button type="button" class="btn-launch-primary" id="btn-launch-explorer">
-              Open the 3D Explorer &rarr;
-            </button>
-            <button type="button" class="btn-ghost" data-view="taxonomy">Browse by channel</button>
-          </div>
         </div>
 
         <figure class="hero-map" aria-label="Top view of every converged pose">
+          <p class="hero-map-cap">CaV–toxin complexes · top view</p>
           <div class="topview-stage" id="topview-stage" aria-label="Interactive top view of converged poses">
             <p class="topview-loading">Loading poses…</p>
           </div>
+          <p class="hero-map-hint" id="topview-hint">Drag the handle across the map to see the experimental structures that existed before the atlas.</p>
         </figure>
 
         <div class="hero-side">
           <div class="hero-side-pick">
-            <p class="hero-side-title">Every converged pose, top view</p>
-            <p class="hero-side-sub">One dot per pose, colored by toxin. Pick channels to focus on them, then click a dot to select it.</p>
+            <p class="hero-side-title">Filter by channel</p>
+            <p class="hero-side-sub">One dot per pose, colored by toxin. Pick channels to focus on them, then click a dot to select it and open it in the 3D Explorer.</p>
             <div class="topview-legend" id="topview-legend" role="group" aria-label="Filter by channel"></div>
           </div>
           <div class="hero-side-detail">
@@ -129,9 +125,9 @@
       </div>
       <div class="pipeline-links" role="group" aria-label="Run the framework yourself">
         <span class="pipeline-links-label">Run it yourself</span>
-        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Monomer_Template_Boltz2.ipynb" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.2a6.2 6.2 0 1 0 0 11.6" fill="none" stroke="#F9AB00" stroke-width="3.2" stroke-linecap="round"/><path d="M14.5 6.2a6.2 6.2 0 1 1 0 11.6" fill="none" stroke="#E8710A" stroke-width="3.2" stroke-linecap="round"/></svg>Toxin template · Colab</a>
-        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Complex_Boltz2.ipynb" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.2a6.2 6.2 0 1 0 0 11.6" fill="none" stroke="#F9AB00" stroke-width="3.2" stroke-linecap="round"/><path d="M14.5 6.2a6.2 6.2 0 1 1 0 11.6" fill="none" stroke="#E8710A" stroke-width="3.2" stroke-linecap="round"/></svg>Boltz-2 complexes · Colab</a>
-        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Ensemble_Analysis.ipynb" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.2a6.2 6.2 0 1 0 0 11.6" fill="none" stroke="#F9AB00" stroke-width="3.2" stroke-linecap="round"/><path d="M14.5 6.2a6.2 6.2 0 1 1 0 11.6" fill="none" stroke="#E8710A" stroke-width="3.2" stroke-linecap="round"/></svg>Ensemble analysis · Colab</a>
+        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Monomer_Template_Boltz2.ipynb" target="_blank" rel="noopener"><svg class="ico ico-colab" viewBox="-2 0 28 24" aria-hidden="true"><path fill="#e8710a" d="M1.977,16.77c-2.667-2.277-2.605-7.079,0-9.357C2.919,8.057,3.522,9.075,4.49,9.691c-1.152,1.6-1.146,3.201-0.004,4.803C3.522,15.111,2.918,16.126,1.977,16.77z"/><path fill="#f9ab00" d="M12.257,17.114c-1.767-1.633-2.485-3.658-2.118-6.02c0.451-2.91,2.139-4.893,4.946-5.678c2.565-0.718,4.964-0.217,6.878,1.819c-0.884,0.743-1.707,1.547-2.434,2.446C18.488,8.827,17.319,8.435,16,8.856c-2.404,0.767-3.046,3.241-1.494,5.644c-0.241,0.275-0.493,0.541-0.721,0.826C13.295,15.939,12.511,16.3,12.257,17.114z"/><path fill="#e8710a" d="M19.529,9.682c0.727-0.899,1.55-1.703,2.434-2.446c2.703,2.783,2.701,7.031-0.005,9.764c-2.648,2.674-6.936,2.725-9.701,0.115c0.254-0.814,1.038-1.175,1.528-1.788c0.228-0.285,0.48-0.552,0.721-0.826c1.053,0.916,2.254,1.268,3.6,0.83C20.502,14.551,21.151,11.927,19.529,9.682z"/><path fill="#f9ab00" d="M4.49,9.691C3.522,9.075,2.919,8.057,1.977,7.413c2.209-2.398,5.721-2.942,8.476-1.355c0.555,0.32,0.719,0.606,0.285,1.128c-0.157,0.188-0.258,0.422-0.391,0.631c-0.299,0.47-0.509,1.067-0.929,1.371C8.933,9.539,8.523,8.847,8.021,8.746C6.673,8.475,5.509,8.787,4.49,9.691z"/><path fill="#f9ab00" d="M1.977,16.77c0.941-0.644,1.545-1.659,2.509-2.277c1.373,1.152,2.85,1.433,4.45,0.499c0.332-0.194,0.503-0.088,0.673,0.19c0.386,0.635,0.753,1.285,1.181,1.89c0.34,0.48,0.222,0.715-0.253,1.006C7.84,19.73,4.205,19.188,1.977,16.77z"/></svg>Toxin template · Colab</a>
+        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Complex_Boltz2.ipynb" target="_blank" rel="noopener"><svg class="ico ico-colab" viewBox="-2 0 28 24" aria-hidden="true"><path fill="#e8710a" d="M1.977,16.77c-2.667-2.277-2.605-7.079,0-9.357C2.919,8.057,3.522,9.075,4.49,9.691c-1.152,1.6-1.146,3.201-0.004,4.803C3.522,15.111,2.918,16.126,1.977,16.77z"/><path fill="#f9ab00" d="M12.257,17.114c-1.767-1.633-2.485-3.658-2.118-6.02c0.451-2.91,2.139-4.893,4.946-5.678c2.565-0.718,4.964-0.217,6.878,1.819c-0.884,0.743-1.707,1.547-2.434,2.446C18.488,8.827,17.319,8.435,16,8.856c-2.404,0.767-3.046,3.241-1.494,5.644c-0.241,0.275-0.493,0.541-0.721,0.826C13.295,15.939,12.511,16.3,12.257,17.114z"/><path fill="#e8710a" d="M19.529,9.682c0.727-0.899,1.55-1.703,2.434-2.446c2.703,2.783,2.701,7.031-0.005,9.764c-2.648,2.674-6.936,2.725-9.701,0.115c0.254-0.814,1.038-1.175,1.528-1.788c0.228-0.285,0.48-0.552,0.721-0.826c1.053,0.916,2.254,1.268,3.6,0.83C20.502,14.551,21.151,11.927,19.529,9.682z"/><path fill="#f9ab00" d="M4.49,9.691C3.522,9.075,2.919,8.057,1.977,7.413c2.209-2.398,5.721-2.942,8.476-1.355c0.555,0.32,0.719,0.606,0.285,1.128c-0.157,0.188-0.258,0.422-0.391,0.631c-0.299,0.47-0.509,1.067-0.929,1.371C8.933,9.539,8.523,8.847,8.021,8.746C6.673,8.475,5.509,8.787,4.49,9.691z"/><path fill="#f9ab00" d="M1.977,16.77c0.941-0.644,1.545-1.659,2.509-2.277c1.373,1.152,2.85,1.433,4.45,0.499c0.332-0.194,0.503-0.088,0.673,0.19c0.386,0.635,0.753,1.285,1.181,1.89c0.34,0.48,0.222,0.715-0.253,1.006C7.84,19.73,4.205,19.188,1.977,16.77z"/></svg>Boltz-2 complexes · Colab</a>
+        <a class="pipeline-link" href="https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Ensemble_Analysis.ipynb" target="_blank" rel="noopener"><svg class="ico ico-colab" viewBox="-2 0 28 24" aria-hidden="true"><path fill="#e8710a" d="M1.977,16.77c-2.667-2.277-2.605-7.079,0-9.357C2.919,8.057,3.522,9.075,4.49,9.691c-1.152,1.6-1.146,3.201-0.004,4.803C3.522,15.111,2.918,16.126,1.977,16.77z"/><path fill="#f9ab00" d="M12.257,17.114c-1.767-1.633-2.485-3.658-2.118-6.02c0.451-2.91,2.139-4.893,4.946-5.678c2.565-0.718,4.964-0.217,6.878,1.819c-0.884,0.743-1.707,1.547-2.434,2.446C18.488,8.827,17.319,8.435,16,8.856c-2.404,0.767-3.046,3.241-1.494,5.644c-0.241,0.275-0.493,0.541-0.721,0.826C13.295,15.939,12.511,16.3,12.257,17.114z"/><path fill="#e8710a" d="M19.529,9.682c0.727-0.899,1.55-1.703,2.434-2.446c2.703,2.783,2.701,7.031-0.005,9.764c-2.648,2.674-6.936,2.725-9.701,0.115c0.254-0.814,1.038-1.175,1.528-1.788c0.228-0.285,0.48-0.552,0.721-0.826c1.053,0.916,2.254,1.268,3.6,0.83C20.502,14.551,21.151,11.927,19.529,9.682z"/><path fill="#f9ab00" d="M4.49,9.691C3.522,9.075,2.919,8.057,1.977,7.413c2.209-2.398,5.721-2.942,8.476-1.355c0.555,0.32,0.719,0.606,0.285,1.128c-0.157,0.188-0.258,0.422-0.391,0.631c-0.299,0.47-0.509,1.067-0.929,1.371C8.933,9.539,8.523,8.847,8.021,8.746C6.673,8.475,5.509,8.787,4.49,9.691z"/><path fill="#f9ab00" d="M1.977,16.77c0.941-0.644,1.545-1.659,2.509-2.277c1.373,1.152,2.85,1.433,4.45,0.499c0.332-0.194,0.503-0.088,0.673,0.19c0.386,0.635,0.753,1.285,1.181,1.89c0.34,0.48,0.222,0.715-0.253,1.006C7.84,19.73,4.205,19.188,1.977,16.77z"/></svg>Ensemble analysis · Colab</a>
         <a class="pipeline-link" href="https://github.com/adrishg/CaV_toxins" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub repository, to run it locally</a>
       </div>
       <div class="pipeline-wrap" id="pipeline-wrap">
@@ -182,6 +178,10 @@
   <!-- VIEW 2: INTERACTIVE 3D EXPLORER                                       -->
   <!-- ===================================================================== -->
   <div id="view-explorer" style="display:none;">
+    <section class="explorer-intro" aria-label="About the 3D Explorer">
+      <h2 class="explorer-intro-title">3D Explorer</h2>
+      <p class="explorer-intro-text">Inspect any complex in 3D: rotate it, check its contacts and overlay the same toxin on other channels. The viewer opens on a featured example. Choose another from the examples below or the table, or select a dot on the Overview map to open it here.</p>
+    </section>
     <!-- One-click featured example presets -->
     <section class="spotlight-bar" aria-label="Featured example presets">
       <div class="spotlight-inner" id="spotlight-bar-pills">
@@ -467,9 +467,13 @@
   <!-- VIEW 3: DYNAMIC TAXONOMIC TREE & CATALOG VIEWER                       -->
   <!-- ===================================================================== -->
   <section id="view-taxonomy" class="overview-container" style="display:none;">
+    <div class="catalog-intro">
+      <h2 class="explorer-intro-title">Catalog</h2>
+      <p class="explorer-intro-text">Browse the atlas by channel and by toxin. Pick one of the ten human Ca<sub>V</sub> channels to see its poses, or filter the 205 active toxins by animal and fold. Selecting a pose opens it in the 3D Explorer.</p>
+    </div>
     <div class="overview-section-header">
       <div>
-        <h3 class="overview-section-title">Human Ca<sub>V</sub>1.1–3.3 Channel Phylogenetic Tree</h3>
+        <h3 class="overview-section-title">Human Ca<sub>V</sub>1.1–3.3 channels</h3>
         <p class="overview-section-sub">Hover or click any of the 10 channel isoforms to inspect its converged Stage 2 and Stage 1 poses and binding sites</p>
       </div>
     </div>
@@ -483,7 +487,7 @@
 
     <div class="overview-section-header" style="margin-top:28px;">
       <div>
-        <h3 class="overview-section-title">Toxin Taxonomy by Animal &amp; Fold (205 Active Catalog)</h3>
+        <h3 class="overview-section-title">Toxins by animal and fold (205 active)</h3>
         <p class="overview-section-sub">Filter by animal clade or venom scaffold; click any converged toxin chip to open its 3D complex</p>
       </div>
       <div class="tax-animal-pills" id="tax-animal-pills">
@@ -512,6 +516,6 @@
     </div>
   </footer>
 
-  <script src="js/app.js?v=20261227f"></script>
+  <script src="js/app.js?v=20261227j"></script>
 </body>
 </html>
