@@ -2827,7 +2827,7 @@ kbd {
 .topview-silhouette path.contour { fill: none; stroke: #969696; stroke-width: 0.22; opacity: 0.9; }
 .topview-dot { cursor: pointer; transition: opacity 0.15s ease; outline: none; }
 .topview-dot .mark { stroke: #18181b; stroke-width: 0.35; fill-opacity: 0.95; transition: transform 0.12s ease; transform-box: fill-box; transform-origin: center; }
-.topview-dot:hover .mark, .topview-dot:focus-visible .mark, .topview-dot.is-active .mark { transform: scale(1.7); stroke-width: 0.7; }
+.topview-dot:hover .mark, .topview-dot:focus-visible .mark { transform: scale(1.7); stroke-width: 0.7; }
 .topview-dot:focus-visible .hit { stroke: #18181b; stroke-width: 0.5; stroke-dasharray: 1 0.8; }
 .topview-dot .hit { fill: transparent; }
 .topview-stage.is-filtering .topview-dot.is-dim { opacity: 0.08; pointer-events: none; }
@@ -2966,30 +2966,80 @@ kbd {
   .pipeline-links-label { width: 100%; }
 }
 
-/* ---- Overview hero: the pose map sits beside the introduction ---- */
-.overview-caveat { margin: 0 0 18px; font-size: 13px; line-height: 1.55; color: var(--ink-muted); }
-.hero-map { margin: 0; min-width: 0; }
-.hero-map-head { margin-bottom: 12px; }
-.hero-map-title { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--ink); }
-.hero-map-sub { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
-.hero-map-body { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; align-items: start; }
-.hero-map .topview-legend { flex-direction: column; flex-wrap: nowrap; gap: 4px; margin: 0; }
-.hero-map .topview-chip { width: 100%; padding: 4px 8px; font-size: 12px; border-radius: 8px; gap: 6px; }
-.hero-map .topview-chip .n { margin-left: auto; }
-.hero-map .topview-chip-all { justify-content: center; padding: 4px 8px; }
-.hero-map .topview-readout { min-height: 92px; margin-top: 10px; padding: 12px 14px; }
-.hero-map .topview-readout-name { font-size: 15px; }
-.hero-map .topview-readout-meta { margin-top: 4px; font-size: 12.5px; }
-.hero-map .topview-open { margin-top: 8px; padding: 5px 12px; font-size: 12.5px; }
-.hero-map .topview-note { margin: 8px 0 0; font-size: 12px; }
-
-@media (max-width: 900px) {
-  .overview-hero-grid { grid-template-columns: 1fr; gap: 24px; }
-  .hero-map-body { grid-template-columns: 1fr; }
-  .hero-map .topview-legend { flex-direction: row; flex-wrap: wrap; }
-  .hero-map .topview-chip { width: auto; }
-  .hero-map .topview-chip .n { margin-left: 4px; }
+/* ---- Overview hero: introduction | pose map | channels and readout ---- */
+.overview-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr) minmax(0, 0.92fr);
+  gap: 26px;
+  align-items: start;
+  margin-bottom: 18px;
 }
+.overview-hero-body .overview-heading { font-size: clamp(24px, 2.35vw, 31px); line-height: 1.16; margin: 6px 0 12px; }
+.overview-hero-body .overview-lead { font-size: 14.5px; line-height: 1.55; margin: 0 0 10px; }
+.overview-hero-body .overview-cta-row { gap: 8px; }
+.overview-hero-body .btn-launch-primary,
+.overview-hero-body .btn-ghost { padding-left: 14px; padding-right: 14px; font-size: 13.5px; white-space: nowrap; }
+.overview-caveat { margin: 0 0 16px; font-size: 12.5px; line-height: 1.55; color: var(--ink-muted); }
+.hero-map { margin: 0; min-width: 0; }
+.hero-map .topview-stage { width: 100%; }
+.hero-side { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.hero-side-title { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.hero-side-sub { margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; color: var(--ink-muted); }
+.hero-side .topview-legend { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; margin: 0; }
+.topview-chip-all { align-self: flex-start; }
+.topview-group { display: flex; align-items: center; gap: 8px; }
+.topview-fam {
+  flex: 0 0 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 2px 6px;
+  font: inherit;
+  text-align: left;
+  line-height: 1.2;
+  color: var(--ink);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.topview-fam:hover { background: var(--bg-hover); }
+.topview-fam[aria-pressed="true"] { border-color: var(--accent-dark); }
+.topview-fam .fam-name { font-size: 12.5px; font-weight: 600; }
+.topview-fam .fam-sub { font-size: 11px; color: var(--ink-muted); }
+.topview-fam-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.hero-side .topview-chip { padding: 3px 8px 3px 7px; font-size: 12px; border-radius: 8px; gap: 5px; }
+.hero-side .topview-chip-all { padding: 3px 12px; }
+.hero-side .topview-readout { min-height: 160px; padding: 11px 14px; }
+.hero-side .topview-readout-hint { font-size: 13px; }
+.topview-readout-kicker { margin: 0 0 3px; font-size: 11px; letter-spacing: 0.02em; color: var(--ink-muted); }
+.hero-side .topview-readout-name { font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hero-side .topview-readout-meta { margin-top: 3px; font-size: 12.5px; }
+.hero-side .topview-open { margin-top: 8px; padding: 5px 12px; font-size: 12.5px; }
+.hero-side .topview-note { margin: 8px 0 0; font-size: 12px; }
+.topview-dot.is-locked .mark { transform: scale(1.9); stroke-width: 0.8; }
+.topview-lockring { stroke: #18181b; stroke-width: 0.55; pointer-events: none; }
+
+@media (max-width: 1179px) {
+  /* two columns: introduction and the channel panel stacked on the left, the map on the right */
+  .overview-hero-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr); }
+  .overview-hero-body { grid-column: 1; grid-row: 1; }
+  .hero-side { display: contents; }
+  .hero-side-pick { grid-column: 1; grid-row: 2; }
+  .hero-map { grid-column: 2; grid-row: 1; }
+  .hero-side-detail { grid-column: 2; grid-row: 2; }
+}
+@media (max-width: 760px) {
+  .overview-hero-grid { grid-template-columns: 1fr; gap: 20px; }
+  .overview-hero-body, .hero-map, .hero-side-pick, .hero-side-detail { grid-column: 1; grid-row: auto; }
+  .hero-map { order: 2; }
+  .hero-side-detail { order: 3; }
+  .hero-side-pick { order: 4; }
+}
+
+/* Colab and GitHub marks on the framework links and cards */
+.ico { width: 16px; height: 16px; flex: none; }
+.pipeline-link, .pipe-btn { gap: 7px; }
 
 /* the non-clickable funnel card is a div, so it needs the same line-height a button gets by default */
 .funnel-static { line-height: normal; }

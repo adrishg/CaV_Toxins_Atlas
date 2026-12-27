@@ -2705,33 +2705,67 @@
     const dotsLayer = make("g", { class: "topview-dots" }, svg);
     const byChannel = {};
     const dots = [];
-    let active = null;
-    let lastPointer = "mouse";
 
-    const showReadout = (p) => {
+    // Hover previews a toxin; a click locks it. The Open button only exists on a locked pose,
+    // so moving the pointer toward it never changes what it opens.
+    let locked = null;
+    let hovered = null;
+    const lockRing = make("circle", { class: "topview-lockring", r: 3.4, fill: "none", visibility: "hidden" }, svg);
+
+    const renderReadout = () => {
+      const d = hovered || locked;
       readout.innerHTML = "";
+      if (!d) {
+        const hint = document.createElement("p");
+        hint.className = "topview-readout-hint";
+        hint.textContent = "Hover a dot to preview a toxin, click to select it.";
+        readout.appendChild(hint);
+        return;
+      }
+      const p = d.p;
+      const kicker = document.createElement("p");
+      kicker.className = "topview-readout-kicker";
+      kicker.textContent = hovered && hovered !== locked ? "Preview · click to select" : "Selected";
       const name = document.createElement("p");
       name.className = "topview-readout-name";
       const dot = document.createElement("span");
       dot.className = "topview-readout-dot";
       dot.style.background = p.c;
+      name.title = p.n;
       name.append(dot, document.createTextNode(p.n));
       const meta = document.createElement("p");
       meta.className = "topview-readout-meta";
       meta.textContent = `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "Stage 2, FlexPepDock validated" : "Stage 1, converged"}`;
       meta.style.whiteSpace = "pre-line";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "topview-open";
-      btn.textContent = "Open in 3D Explorer";
-      btn.addEventListener("click", () => openPoseFromTopView(p));
-      readout.append(name, meta, btn);
+      readout.append(kicker, name, meta);
+      if (locked && d === locked) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "topview-open";
+        btn.textContent = "Open in 3D Explorer";
+        btn.addEventListener("click", () => openPoseFromTopView(p));
+        readout.appendChild(btn);
+      }
     };
-    const setActive = (d) => {
-      if (active) active.node.classList.remove("is-active");
-      active = d;
-      d.node.classList.add("is-active");
-      showReadout(d.p);
+    const setLocked = (d) => {
+      if (locked) {
+        locked.node.classList.remove("is-locked");
+        locked.node.setAttribute("aria-pressed", "false");
+      }
+      locked = d;
+      if (d) {
+        d.node.classList.add("is-locked");
+        d.node.setAttribute("aria-pressed", "true");
+        lockRing.setAttribute("transform", `translate(${d.p.x} ${d.p.y})`);
+        lockRing.setAttribute("visibility", "visible");
+      } else {
+        lockRing.setAttribute("visibility", "hidden");
+      }
+      renderReadout();
+    };
+    const setHovered = (d) => {
+      hovered = d;
+      renderReadout();
     };
 
     data.poses.forEach((p) => {
@@ -2741,28 +2775,29 @@
         class: "topview-dot",
         transform: `translate(${p.x} ${p.y})`,
         tabindex: 0,
-        role: "link",
-        "aria-label": `${p.n}, ${chName(p.ch)}. Open in the 3D Explorer`,
+        role: "button",
+        "aria-pressed": "false",
+        "aria-label": `${p.n}, ${chName(p.ch)}. Select`,
       }, dotsLayer);
       make("circle", { class: "hit", r: 2.4 }, g);
       if (p.rk === 1) make("circle", { class: "mark", r: 1.5, fill: color }, g);
       else make("polygon", { class: "mark", points: "0,-2.1 1.9,1.35 -1.9,1.35", fill: color }, g);
       const d = { p, node: g };
       dots.push(d);
-      g.addEventListener("pointerdown", (e) => { lastPointer = e.pointerType; });
-      g.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") setActive(d); });
-      g.addEventListener("focus", () => setActive(d));
-      g.addEventListener("click", () => {
-        // on touch screens the first tap only identifies the toxin
-        if (lastPointer === "touch" && active !== d) { setActive(d); return; }
-        openPoseFromTopView(p);
-      });
+      g.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") setHovered(d); });
+      g.addEventListener("pointerleave", () => { if (hovered === d) setHovered(null); });
+      g.addEventListener("focus", () => setHovered(d));
+      g.addEventListener("blur", () => { if (hovered === d) setHovered(null); });
+      g.addEventListener("click", () => setLocked(locked === d ? null : d));
       g.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPoseFromTopView(p); }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setLocked(locked === d ? null : d); }
       });
     });
     stage.innerHTML = "";
     stage.appendChild(svg);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && locked) setLocked(null);
+    });
 
     // channel selector: nothing selected = every channel, gray map. Select one or more to focus them;
     // a single channel also tints the map with its muted palette colour.
@@ -2784,34 +2819,70 @@
         f.node.setAttribute("fill", tint ? mix(f.base, tint, t) : f.base);
       });
       chips.forEach((chip, ch) => chip.setAttribute("aria-pressed", shown.has(ch) ? "true" : "false"));
+      famBtns.forEach((btn, fam) => btn.setAttribute("aria-pressed", fam.chans.every((c) => shown.has(c)) ? "true" : "false"));
       allChip.setAttribute("aria-pressed", shown.size === 0 ? "true" : "false");
+      // a selected pose that the filter hides is released, so the readout never shows a hidden dot
+      if (locked && shown.size > 0 && !shown.has(locked.p.ch)) setLocked(null);
     };
+    const famBtns = new Map();
     allChip = document.createElement("button");
     allChip.type = "button";
     allChip.className = "topview-chip topview-chip-all";
     allChip.textContent = "All channels";
     allChip.addEventListener("click", () => { shown.clear(); applyFilter(); });
     legend.appendChild(allChip);
-    Object.keys(data.palette).forEach((ch) => {
-      if (!byChannel[ch]) return;
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "topview-chip";
-      const sw = document.createElement("span");
-      sw.className = "sw";
-      sw.style.background = data.palette[ch];
-      const label = document.createElement("span");
-      label.textContent = chName(ch);
-      const n = document.createElement("span");
-      n.className = "n";
-      n.textContent = String(byChannel[ch]);
-      chip.append(sw, label, n);
-      chip.addEventListener("click", () => {
-        if (shown.has(ch)) shown.delete(ch); else shown.add(ch);
+    const FAMILIES = [
+      { name: "CaV1", sub: "L-type", prefix: "Cav1." },
+      { name: "CaV2", sub: "P/Q, N, R", prefix: "Cav2." },
+      { name: "CaV3", sub: "T-type", prefix: "Cav3." },
+    ];
+    FAMILIES.forEach((fam) => {
+      fam.chans = Object.keys(data.palette).filter((ch) => ch.startsWith(fam.prefix) && byChannel[ch]);
+      if (!fam.chans.length) return;
+      const row = document.createElement("div");
+      row.className = "topview-group";
+      const famBtn = document.createElement("button");
+      famBtn.type = "button";
+      famBtn.className = "topview-fam";
+      famBtn.setAttribute("aria-label", `${fam.name} ${fam.sub}: select all`);
+      const fn = document.createElement("span");
+      fn.className = "fam-name";
+      fn.textContent = fam.name;
+      const fs = document.createElement("span");
+      fs.className = "fam-sub";
+      fs.textContent = fam.sub;
+      famBtn.append(fn, fs);
+      famBtn.addEventListener("click", () => {
+        const all = fam.chans.every((c) => shown.has(c));
+        fam.chans.forEach((c) => (all ? shown.delete(c) : shown.add(c)));
         applyFilter();
       });
-      chips.set(ch, chip);
-      legend.appendChild(chip);
+      famBtns.set(fam, famBtn);
+      const wrap = document.createElement("div");
+      wrap.className = "topview-fam-chips";
+      fam.chans.forEach((ch) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "topview-chip";
+        chip.setAttribute("aria-label", `${chName(ch)}, ${byChannel[ch]} poses`);
+        const sw = document.createElement("span");
+        sw.className = "sw";
+        sw.style.background = data.palette[ch];
+        const label = document.createElement("span");
+        label.textContent = ch.replace(/^Cav/, "");
+        const n = document.createElement("span");
+        n.className = "n";
+        n.textContent = String(byChannel[ch]);
+        chip.append(sw, label, n);
+        chip.addEventListener("click", () => {
+          if (shown.has(ch)) shown.delete(ch); else shown.add(ch);
+          applyFilter();
+        });
+        chips.set(ch, chip);
+        wrap.appendChild(chip);
+      });
+      row.append(famBtn, wrap);
+      legend.appendChild(row);
     });
     applyFilter();
   }
@@ -2829,6 +2900,8 @@
     if (!stage || !wrap || !card) return;
 
     const REPO = "https://github.com/adrishg/CaV_toxins";
+    const ICON_COLAB = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.2a6.2 6.2 0 1 0 0 11.6" fill="none" stroke="#F9AB00" stroke-width="3.2" stroke-linecap="round"/><path d="M14.5 6.2a6.2 6.2 0 1 1 0 11.6" fill="none" stroke="#E8710A" stroke-width="3.2" stroke-linecap="round"/></svg>';
+    const ICON_GH = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
     const NB = {
       template: "CaV_Toxin_Monomer_Template_Boltz2.ipynb",
       complex: "CaV_Toxin_Complex_Boltz2.ipynb",
@@ -2919,7 +2992,8 @@
         card.appendChild(mk("p", "pipeline-card-text", st.text));
         const actions = mk("div", "pipeline-card-actions");
         if (st.nb) {
-          const colab = mk("a", "pipe-btn pipe-btn-primary", "Run in Colab ↗");
+          const colab = mk("a", "pipe-btn pipe-btn-primary");
+          colab.innerHTML = ICON_COLAB + "<span>Run in Colab</span>";
           colab.href = "https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/" + NB[st.nb];
           colab.target = "_blank";
           colab.rel = "noopener";
@@ -2927,7 +3001,8 @@
         } else if (st.none) {
           actions.appendChild(mk("p", "pipeline-card-none", st.none));
         }
-        const gh = mk("a", "pipe-btn", "Code on GitHub ↗");
+        const gh = mk("a", "pipe-btn");
+        gh.innerHTML = ICON_GH + "<span>Code on GitHub</span>";
         gh.href = st.nb ? REPO + "/blob/main/colab/" + NB[st.nb] : REPO;
         gh.target = "_blank";
         gh.rel = "noopener";
