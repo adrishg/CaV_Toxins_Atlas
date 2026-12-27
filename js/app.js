@@ -876,22 +876,22 @@
       "#CED4DD";
 
     if (state.channelColorMode === "neutral" || !cData || !cData.channel_domain_ranges) {
-      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 0.92, thickness: 0.34 } });
+      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 1.0, thickness: 0.34 } });
     } else if (state.channelColorMode === "domains") {
-      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 0.82, thickness: 0.30 } });
+      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 1.0, thickness: 0.30 } });
       for (const seg of cData.channel_domain_ranges) {
         const col = DOMAIN_COLORS[seg.kind] || scaffoldColor;
         const resRange = [];
         for (let r = seg.start; r <= seg.end; r++) resRange.push(r);
-        pModel.setStyle({ chain: "B", resi: resRange }, { cartoon: { color: col, opacity: 0.96, thickness: 0.38 } });
+        pModel.setStyle({ chain: "B", resi: resRange }, { cartoon: { color: col, opacity: 1.0, thickness: 0.38 } });
       }
     } else if (state.channelColorMode === "repeats") {
-      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 0.82, thickness: 0.30 } });
+      pModel.setStyle({ chain: "B" }, { cartoon: { color: scaffoldColor, opacity: 1.0, thickness: 0.30 } });
       for (const seg of cData.channel_domain_ranges) {
         const col = REPEAT_COLORS[seg.repeat] || scaffoldColor;
         const resRange = [];
         for (let r = seg.start; r <= seg.end; r++) resRange.push(r);
-        pModel.setStyle({ chain: "B", resi: resRange }, { cartoon: { color: col, opacity: 0.96, thickness: 0.38 } });
+        pModel.setStyle({ chain: "B", resi: resRange }, { cartoon: { color: col, opacity: 1.0, thickness: 0.38 } });
       }
     }
 
@@ -1002,7 +1002,7 @@
         {
           cartoon: {
             color: oColor,
-            opacity: oPose.is_exp ? 0.88 : 0.95,
+            opacity: 1.0,
             thickness: oPose.is_exp ? 0.36 : 0.42,
           },
         }
@@ -1146,6 +1146,10 @@
     viewer.render();
   }
 
+  // The planes are the only translucent shapes drawn over opaque cartoons. 3Dmol draws
+  // every object with opacity < 1 in a second pass that still writes depth, so a
+  // translucent alpha1 cartoon drawn before a plane hides whatever is behind it.
+  // Keeping alpha1 and the toxins opaque means only the planes are blended.
   function drawMembranePlanes(viewer) {
     const outerR = 56.0;
     const innerR = 24.0;
