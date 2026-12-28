@@ -3133,7 +3133,7 @@
     const byToxin = new Map();
     tv.poses.filter((p) => !p.exp && byId.has(p.id)).forEach((p) => {
       const full = byId.get(p.id);
-      const rec = { id: p.id, t: p.t, name: p.n, ch: p.ch, rk: p.rk, site: p.site || "", x: p.x, y: p.y, isc: full.med10_I_sc, s2: Boolean(p.s2) };
+      const rec = { id: p.id, t: p.t, name: p.n, c: p.c || "#71717a", ch: p.ch, rk: p.rk, site: p.site || "", x: p.x, y: p.y, z: p.z, isc: full.med10_I_sc, s2: Boolean(p.s2) };
       if (!byToxin.has(p.t)) byToxin.set(p.t, []);
       byToxin.get(p.t).push(rec);
     });
@@ -3155,8 +3155,10 @@
     const mk = (name, attrs, parent) => { const n = document.createElementNS(NS, name); Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v)); if (parent) parent.appendChild(n); return n; };
     const chShort = (ch) => ch.replace("Cav", "");
 
+    let picked = null;
     function draw(id) {
       const x = toxins.find((q) => q.id === id) || toxins[0];
+      if (!current || current.id !== x.id) picked = null;
       select.value = x.id;
       chips.querySelectorAll(".sel-land-chip").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-t") === x.id ? "true" : "false"));
       // what changed, in words
@@ -3177,56 +3179,126 @@
         '<div class="sel-bars" role="list">' +
         x.list.map((q) => {
           const has = q.isc != null && !Number.isNaN(q.isc);
-          return '<div class="sel-bar-row" role="listitem">' +
-            '<span class="sel-bar-name">' + formatCaVHtml(chName(q.ch)) + (q.many ? " <em>pose " + q.nth + "</em>" : "") + '</span>' +
+          return '<div class="sel-bar-row" role="listitem" data-id="' + escapeHtml(q.id) + '" tabindex="0">' +
+            '<span class="sel-bar-name"><i class="sel-swatch" style="background:' + escapeHtml(q.c) + ";border-color:" + escapeHtml(tv.palette[q.ch] || "#71717a") + '"></i>' + formatCaVHtml(chName(q.ch)) + (q.many ? " <em>pose " + q.nth + "</em>" : "") + '</span>' +
             '<span class="sel-bar-track">' + (has ? '<span class="sel-bar" style="width:' + (Math.abs(q.isc) / top * 100).toFixed(1) + "%;background:" + escapeHtml(tv.palette[q.ch] || "#71717a") + '"></span>' : '<span class="sel-bar-none">not docked yet</span>') + "</span>" +
             '<span class="sel-bar-val">' + (has ? formatNum(q.isc, 1) : "") + "</span>" +
             '<span class="sel-bar-site' + (isVsd(q.site) ? " is-vsd" : "") + '">' + escapeHtml(q.site) + "</span></div>";
         }).join("") + "</div>" +
         '<p class="sel-land-note">Interface score (I<sub>sc</sub>, Rosetta energy units): the more negative, the stronger the interface. It is a model score, not a measured binding energy.</p>';
 
-      // top view: the channel silhouette, one dot per pose
-      const svg = mk("svg", { viewBox: "-96 -94 192 192", role: "img", "aria-label": "Top view of the poses of " + shortToxinName(x.name) + " on each channel" });
+      drawMap(x);
+    }
+
+    // The map: seen from above by default, or from the side (membrane bilayer horizontal, extracellular side up).
+    let view = "top", current = null;
+    function drawMap(x) {
+      current = x;
+      const side = view === "side";
+      const ZLO = (tv.side_range && tv.side_range.zlo) || -50, ZHI = (tv.side_range && tv.side_range.zhi) || 75;
+      const sil = side && tv.side_silhouette ? tv.side_silhouette : tv.silhouette;
+      const yOf = (q) => (side ? -q.z : q.y);
+      const svg = mk("svg", side
+        ? { viewBox: "-96 " + (-ZHI - 8) + " 192 " + (ZHI - ZLO + 16), role: "img", "aria-label": "Side view of the poses of " + shortToxinName(x.name) + " on each channel, extracellular side up" }
+        : { viewBox: "-96 -94 192 192", role: "img", "aria-label": "Top view of the poses of " + shortToxinName(x.name) + " on each channel" });
       const clip = mk("clipPath", { id: "sel-land-clip" }, mk("defs", {}, svg));
-      mk("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H }, clip);
-      const sil = mk("g", { class: "land-sil", "clip-path": "url(#sel-land-clip)" }, svg);
-      tv.silhouette.fills.forEach((f) => mk("path", { d: f.d, fill: f.fill, "fill-opacity": 0.82, "fill-rule": "evenodd" }, sil));
-      mk("path", { d: tv.silhouette.lines, class: "land-contour" }, sil);
+      if (side) mk("rect", { x: -H, y: -ZHI, width: 2 * H, height: ZHI - ZLO }, clip); else mk("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H }, clip);
+      const silG = mk("g", { class: "land-sil", "clip-path": "url(#sel-land-clip)" }, svg);
+      sil.fills.forEach((f) => mk("path", { d: f.d, fill: f.fill, "fill-opacity": 0.82, "fill-rule": "evenodd" }, silG));
+      mk("path", { d: sil.lines, class: "land-contour" }, silG);
       const axes = mk("g", { class: "land-axes" }, svg);
-      mk("line", { x1: -H, y1: 0, x2: H, y2: 0 }, axes); mk("line", { x1: 0, y1: -H, x2: 0, y2: H }, axes);
-      mk("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H, fill: "none" }, axes);
-      (tv.vsd || []).forEach((v) => { const r = Math.hypot(v.x, v.y) || 1; mk("text", { class: "land-vsd", x: (v.x / r) * 62, y: (v.y / r) * 62 + 1.5 }, svg).textContent = "VSD " + v.n; });
+      if (side) {
+        mk("rect", { x: -H, y: -ZHI, width: 2 * H, height: ZHI - ZLO, fill: "none" }, axes);
+        const mem = mk("g", { class: "land-membrane" }, svg);
+        [15, -15].forEach((z) => { mk("line", { x1: -H, y1: -z, x2: H, y2: -z }, mem); mk("text", { x: -H + 2, y: -z - 1.8 }, mem).textContent = (z > 0 ? "+" : "\u2212") + "15 \u00c5"; });
+        mk("text", { class: "land-vsd", x: 0, y: -ZHI + 7 }, svg).textContent = "extracellular";
+        mk("text", { class: "land-vsd", x: 0, y: -ZLO - 3 }, svg).textContent = "intracellular";
+      } else {
+        mk("line", { x1: -H, y1: 0, x2: H, y2: 0 }, axes); mk("line", { x1: 0, y1: -H, x2: 0, y2: H }, axes);
+        mk("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H, fill: "none" }, axes);
+        (tv.vsd || []).forEach((v) => { const r = Math.hypot(v.x, v.y) || 1; mk("text", { class: "land-vsd", x: (v.x / r) * 62, y: (v.y / r) * 62 + 1.5 }, svg).textContent = "VSD " + v.n; });
+      }
       const dots = mk("g", { class: "land-dots" }, svg);
       // each label sits beside its dot; when it would land on another label it moves to the other side, then up or down
       const placed = [];
       const labelAt = (q) => {
-        const side0 = q.x < 0 ? -1 : 1;
+        const side0 = q.x < 0 ? -1 : 1, qy = yOf(q);
         for (const dy of [0, 5.5, -5.5, 11, -11]) {
-          for (const side of [side0, -side0]) {
-            const x0 = side > 0 ? q.x + 6.5 : q.x - 14, y0 = q.y + dy - 3;
-            if (!placed.some((o) => x0 < o.x1 && x0 + 7.5 > o.x0 && y0 < o.y1 && y0 + 6 > o.y0)) { placed.push({ x0, x1: x0 + 7.5, y0, y1: y0 + 6 }); return { side, dy }; }
+          for (const sd of [side0, -side0]) {
+            const x0 = sd > 0 ? q.x + 8 : q.x - 16, y0 = qy + dy - 3;
+            if (!placed.some((o) => x0 < o.x1 && x0 + 7.5 > o.x0 && y0 < o.y1 && y0 + 6 > o.y0)) { placed.push({ x0, x1: x0 + 7.5, y0, y1: y0 + 6 }); return { side: sd, dy }; }
           }
         }
         return { side: side0, dy: 0 };
       };
       x.list.forEach((q) => {
-        const g = mk("g", { transform: "translate(" + q.x + " " + q.y + ")" }, dots);
-        mk("title", {}, g).textContent = chName(q.ch) + " · " + q.site + (q.rk > 1 ? " · second pose" : "") + (q.isc != null && !Number.isNaN(q.isc) ? " · I_sc " + formatNum(q.isc, 1) : "");
-        if (isVsd(q.site)) mk("circle", { class: "land-ring", r: 7.2 }, g);
-        const color = tv.palette[q.ch] || "#71717a";
-        if (q.rk > 1) mk("polygon", { class: "land-mark", points: "0,-4.4 4,2.9 -4,2.9", fill: color }, g);
-        else mk("circle", { class: "land-mark", r: 3.6, fill: color }, g);
+        const g = mk("g", { class: "land-pose" + (picked === q.id ? " is-picked" : ""), transform: "translate(" + q.x + " " + yOf(q) + ")", "data-id": q.id, tabindex: 0, role: "button", "aria-pressed": picked === q.id ? "true" : "false",
+          "aria-label": chName(q.ch) + ", " + q.site + (q.rk > 1 ? ", second pose" : "") + ". Select" }, dots);
+        mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.rk > 1 ? " \u00b7 second pose" : "") + (side ? " \u00b7 " + formatNum(q.z, 0) + " \u00c5 above the membrane midplane" : "") + (q.isc != null && !Number.isNaN(q.isc) ? " \u00b7 I_sc " + formatNum(q.isc, 1) : "");
+        if (isVsd(q.site)) mk("circle", { class: "land-ring", r: 10 }, g);
+        const edge = tv.palette[q.ch] || "#71717a";
+        // the dot is filled with the toxin's color (its ID); its border is the channel's color
+        mk("circle", { class: "land-halo", r: 6.4 }, g);
+        if (q.rk > 1) mk("polygon", { class: "land-mark", points: "0,-5.8 5.4,3.8 -5.4,3.8", fill: q.c, stroke: edge }, g);
+        else mk("circle", { class: "land-mark", r: 4.5, fill: q.c, stroke: edge }, g);
         const lab = labelAt(q);
-        mk("text", { class: "land-label", x: lab.side < 0 ? -6.5 : 6.5, y: 1.4 + lab.dy, "text-anchor": lab.side < 0 ? "end" : "start" }, g).textContent = chShort(q.ch);
+        mk("text", { class: "land-label", x: lab.side < 0 ? -9 : 9, y: 1.4 + lab.dy, "text-anchor": lab.side < 0 ? "end" : "start" }, g).textContent = chShort(q.ch);
       });
+      dots.classList.toggle("has-pick", Boolean(picked));
       const map = document.getElementById("sel-land-map");
-      map.innerHTML = "";
+      map.innerHTML = '<div class="sel-view" role="group" aria-label="View of the map">' +
+        '<button type="button" class="sel-view-btn" data-view="top" aria-pressed="' + (side ? "false" : "true") + '">Top view</button>' +
+        '<button type="button" class="sel-view-btn" data-view="side" aria-pressed="' + (side ? "true" : "false") + '">Side view</button></div>';
       map.appendChild(svg);
+      const used = [...new Set(x.list.map((q) => q.ch))].sort((a, b) => order(a) - order(b));
+      const key = document.createElement("div");
+      key.className = "sel-key";
+      key.innerHTML = '<span class="sel-key-lead">Border = channel</span>' + used.map((ch) =>
+        '<span class="sel-key-item"><i class="sel-swatch" style="background:' + escapeHtml(x.list[0].c) + ";border-color:" + escapeHtml(tv.palette[ch] || "#71717a") + '"></i>' + formatCaVHtml(chName(ch)) + "</span>").join("") +
+        '<span class="sel-key-lead">Fill = ' + escapeHtml(x.id) + " color</span>";
+      map.appendChild(key);
+      const pick = document.createElement("p");
+      pick.className = "sel-land-pick-readout";
+      pick.id = "sel-land-pick";
+      map.appendChild(pick);
       const legend = document.createElement("p");
       legend.className = "sel-land-note";
-      legend.textContent = "\u25cf pose \u00b7 \u25b2 second pose \u00b7 dashed ring: on a voltage-sensing domain. Labels give the channel.";
+      legend.textContent = (side
+        ? "Seen from the side, extracellular side up; dashed lines mark the membrane at z = \u00b115 \u00c5. "
+        : "Seen from above, as on the map at the top of this page. ") + "\u25cf pose \u00b7 \u25b2 second pose \u00b7 dashed ring: on a voltage-sensing domain. Select a dot or a row to pick it out.";
       map.appendChild(legend);
+      showPick();
     }
+    // A picked pose is ringed on the map and shaded in the plot; the line under the map says which it is.
+    function showPick() {
+      const line = document.getElementById("sel-land-pick");
+      document.querySelectorAll("#sel-land-plot .sel-bar-row").forEach((r) => { r.classList.toggle("is-picked", r.getAttribute("data-id") === picked); r.setAttribute("aria-pressed", r.getAttribute("data-id") === picked ? "true" : "false"); });
+      const q = current && current.list.find((z) => z.id === picked);
+      if (!line) return;
+      if (!q) { line.hidden = true; line.innerHTML = ""; return; }
+      line.hidden = false;
+      line.innerHTML = "<b>" + formatCaVHtml(chName(q.ch)) + "</b> \u00b7 " + escapeHtml(q.site) + (q.rk > 1 ? " \u00b7 second pose" : "") + " \u00b7 " + formatNum(q.z, 0) + " \u00c5 above the membrane" + (q.isc != null && !Number.isNaN(q.isc) ? " \u00b7 I<sub>sc</sub> " + formatNum(q.isc, 1) : "") +
+        ' <button type="button" class="sel-land-open" data-id="' + escapeHtml(q.id) + '">Open in the 3D viewer</button>';
+    }
+    function pickPose(id) {
+      picked = picked === id ? null : id;
+      if (current) drawMap(current);
+    }
+    document.getElementById("sel-land-map").addEventListener("click", (e) => {
+      const open = e.target.closest && e.target.closest(".sel-land-open");
+      if (open) { revealPose(open.getAttribute("data-id")); return; }
+      const b = e.target.closest && e.target.closest(".sel-view-btn");
+      if (b && b.getAttribute("data-view") !== view) { view = b.getAttribute("data-view"); if (current) drawMap(current); return; }
+      const g = e.target.closest && e.target.closest(".land-pose");
+      if (g) pickPose(g.getAttribute("data-id"));
+    });
+    document.getElementById("sel-land-map").addEventListener("keydown", (e) => {
+      const g = e.target.closest && e.target.closest(".land-pose");
+      if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickPose(g.getAttribute("data-id")); setTimeout(() => { const n = document.querySelector('#sel-land-map .land-pose[data-id="' + g.getAttribute("data-id") + '"]'); if (n) n.focus(); }, 0); }
+    });
+    const plot = document.getElementById("sel-land-plot");
+    plot.addEventListener("click", (e) => { const r = e.target.closest && e.target.closest(".sel-bar-row"); if (r) pickPose(r.getAttribute("data-id")); });
+    plot.addEventListener("keydown", (e) => { const r = e.target.closest && e.target.closest(".sel-bar-row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickPose(r.getAttribute("data-id")); } });
     select.addEventListener("change", () => draw(select.value));
     chips.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".sel-land-chip"); if (b) draw(b.getAttribute("data-t")); });
     box.hidden = false;

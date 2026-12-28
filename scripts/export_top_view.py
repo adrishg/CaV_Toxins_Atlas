@@ -2,7 +2,8 @@
 
 Writes data/top_view.json in the atlas repo:
   silhouette: filled contour polygons + contour lines of the CaV1.2 reference (same as the matplotlib figure)
-  poses: one record per converged pose (x, y in membrane-aligned Å, y flipped for SVG)
+  side_silhouette / side_range: the same recipe on the side projection (x, z), z up, for the side view on About
+  poses: one record per converged pose (x, y in membrane-aligned Å, y flipped for SVG; z is the height above the membrane midplane)
   vsd: centroids of the four voltage-sensing domains of the CaV1.2 reference, same frame
 """
 import csv, json, sys, collections
@@ -61,6 +62,22 @@ for color, p in zip(fills, cf.get_paths()):
 sil_lines = "".join(path_d(p) for p in cl.get_paths() if len(p.vertices))
 plt.close(fig)
 
+# ---- side silhouette: the same recipe on (x, z), z up (SVG y = -z) -------------------------
+ZLO, ZHI = -50.0, 75.0
+sx, sz = load_channel_overlays(["Cav1.2"])["Cav1.2"]["side"]
+nz = int(round(180 * (ZHI - ZLO) / (2 * R)))
+shist, sxe, sze = np.histogram2d(sx, sz, bins=[180, nz], range=[[-R, R], [ZLO, ZHI]])
+sdens = gaussian_filter(shist.T, sigma=2.4)
+smx = float(sdens.max())
+sgx, sgz = np.meshgrid((sxe[:-1] + sxe[1:]) / 2, (sze[:-1] + sze[1:]) / 2)
+slevels = np.linspace(smx * 0.06, smx * 0.88, 7)
+fig, ax = plt.subplots()
+scf = ax.contourf(sgx, sgz, sdens, levels=slevels, colors=fills)
+scl = ax.contour(sgx, sgz, sdens, levels=slevels)
+side_fills = [{"fill": color, "d": path_d(p)} for color, p in zip(fills, scf.get_paths()) if len(p.vertices)]
+side_lines = "".join(path_d(p) for p in scl.get_paths() if len(p.vertices))
+plt.close(fig)
+
 # ---- poses -------------------------------------------------------------------
 # Positions come from the atlas' own toxin centre of mass (the "unified OPM COM" shown in the
 # 3D Explorer inspector). The analysis tables' medoid_opm_x/y are rotated 180 deg about z for
@@ -80,6 +97,7 @@ for p in atlas["poses"]:
         "c": p["hex_code"],
         "x": round(cx, 1),
         "y": round(-cy, 1),
+        "z": round(p["com_xyz"][2], 1),
     })
 
 print("atlas poses:", len(atlas["poses"]), "exported:", len(poses))
@@ -108,6 +126,8 @@ out = {
     "palette": {c: v["hex"] for c, v in atlas["channel_palette"].items()},
     "tint": {c: v["hex_scaffold"] for c, v in atlas["channel_palette"].items()},
     "silhouette": {"fills": sil_fills, "lines": sil_lines},
+    "side_silhouette": {"fills": side_fills, "lines": side_lines},
+    "side_range": {"zlo": ZLO, "zhi": ZHI},
     "poses": poses,
     "vsd": vsd,
 }

@@ -3754,7 +3754,8 @@ html { scroll-padding-top: 72px; }
 .land-contour { fill: none; stroke: rgba(24, 24, 27, 0.35); stroke-width: 0.3; }
 .land-axes line, .land-axes rect { stroke: #18181b; stroke-width: 0.35; fill: none; }
 .land-vsd { font-size: 4.6px; font-weight: 600; text-anchor: middle; fill: var(--ink-muted); letter-spacing: 0.02em; }
-.land-mark { stroke: #18181b; stroke-width: 0.7; }
+.land-mark { stroke-width: 2.1; }
+.land-halo { fill: none; stroke: #18181b; stroke-width: 0.35; }
 .land-ring { fill: none; stroke: #18181b; stroke-width: 0.7; stroke-dasharray: 1.6 1.4; }
 .land-label { font-size: 5px; font-weight: 700; fill: #18181b; paint-order: stroke; stroke: #fff; stroke-width: 1.4px; stroke-linejoin: round; }
 @media (max-width: 900px) { .sel-land-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -3763,3 +3764,30 @@ html { scroll-padding-top: 72px; }
   .sel-land-label { display: flex; width: 100%; }
   .sel-land-label select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 }
+.sel-view { display: inline-flex; margin-bottom: 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
+.sel-view-btn { padding: 4px 12px; font: inherit; font-size: 12.5px; color: var(--ink); background: var(--bg-surface); border: 0; cursor: pointer; }
+.sel-view-btn + .sel-view-btn { border-left: 1px solid var(--border-strong); }
+.sel-view-btn[aria-pressed="true"] { color: #fff; background: var(--ink); }
+.land-membrane line { stroke: #18181b; stroke-width: 0.4; stroke-dasharray: 2.5 2; opacity: 0.7; }
+.land-membrane text { font-size: 4.4px; fill: var(--ink-muted); }
+
+/* The play / pause icon sits in the middle of its circle: the is-lean rule used to turn the button back into a block */
+.globe-stage.is-lean .globe-pause-mini { display: flex; align-items: center; justify-content: center; }
+.globe-pause-mini svg { display: block; flex: none; }
+.land-pose { cursor: pointer; outline: none; transition: opacity 0.12s ease; }
+.land-pose:focus-visible .land-halo { stroke-width: 1; }
+.land-dots.has-pick .land-pose:not(.is-picked) { opacity: 0.38; }
+.land-pose.is-picked .land-halo { stroke-width: 1.3; r: 7.8; }
+.sel-swatch { display: inline-block; flex: none; width: 11px; height: 11px; margin-right: 6px; border: 2.5px solid; border-radius: 50%; box-sizing: border-box; box-shadow: 0 0 0 0.6px #18181b; vertical-align: -1px; }
+.sel-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; font-size: 12px; color: var(--ink-secondary); }
+.sel-key-lead { color: var(--ink-muted); }
+.sel-key-item { display: inline-flex; align-items: center; color: var(--ink); }
+.sel-land-pick-readout { margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--ink); }
+.sel-land-pick-readout[hidden] { display: none; }
+.sel-land-open { margin-left: 6px; padding: 3px 10px; font: inherit; font-size: 12px; color: #fff; background: var(--ink); border: 1px solid var(--ink); border-radius: var(--radius-md); cursor: pointer; }
+.sel-land-open:hover { opacity: 0.88; }
+.sel-bar-row { cursor: pointer; }
+.sel-bar-row:hover, .sel-bar-row:focus-visible { background: var(--bg-hover); outline: none; }
+.sel-bar-row.is-picked { background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--ink); }
+.sel-bar-name { display: inline-flex; align-items: center; }
+.sel-bar-name em { margin-left: 6px; }
