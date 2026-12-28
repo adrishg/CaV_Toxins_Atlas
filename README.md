@@ -56,3 +56,16 @@ The same rules apply to every page (they live at the end of `css/styles.css`, un
 3. A section is one white card with its own header inside (a title and one line of explanation), then its content. Headers do not float on the gray.
 4. No page repeats the name of its tab as a title.
 5. The same space between cards (`--card-gap`), the same card padding (`--card-pad`) and the same section title.
+6. One type scale, defined as variables at the end of `css/styles.css` ("Type scale"); use a role, not a new size:
+
+   | Role | Variable | Size | Used for |
+   |---|---|---|---|
+   | display | `--t-display` | 25 to 31 px | the title of a page (Home may be larger: it is the front door) |
+   | title | `--t-title` | 22 px | the title of a section, and the name of a toxin |
+   | subtitle | `--t-subtitle` | 15 px | the title of a block inside a section |
+   | lead | `--t-lead` | 14.5 px | the paragraph that introduces a page or a section, in the darker gray |
+   | body | `--t-body` | 13.5 px | running text inside a card |
+   | note | `--t-note` | 12.5 px | captions, footnotes, hints, draft tags, in the lighter gray |
+   | micro | `--t-micro` | 11 px | chips and the labels of dense panels; nothing readable is smaller |
+
+   A section header is two columns, the title on the left and the lead on the right, so the text spans the card; on a phone it is one column.
