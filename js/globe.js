@@ -534,7 +534,7 @@
     const stageLine = q.exp ? "Experimental structure · PDB " + q.pdb + " · " + q.res + " Å" : q.rk === 1 ? (q.s2 ? "Stage 2 · validated" : "Stage 1 · converged") : "Second pose (bimodal)";
     tip.innerHTML =
       '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
-      '<div class="gt-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
+      '<div class="gt-meta">' + ctx.cavHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
       '<div class="gt-meta">' + ctx.escapeHtml(stageLine) + "</div>" +
       '<div class="gt-go">' + "Click to select" + "</div>";
     tip.hidden = false;
@@ -634,7 +634,7 @@
     box.innerHTML =
       '<div class="gs-kicker">Selected</div>' +
       '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
-      '<div class="gs-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " \u00b7 " + ctx.escapeHtml(q.site) : "") + "</div>" +
+      '<div class="gs-meta">' + ctx.cavHtml(chName(q.ch)) + (q.site && !q.exp ? " \u00b7 " + ctx.escapeHtml(q.site) : "") + "</div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(stageLabel(q)) + "</div>" +
       '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>';
     $("gs-open").addEventListener("click", () => ctx.openPose(q.id));

@@ -3566,3 +3566,7 @@ kbd {
 /* Disulfide brackets: square, with a white edge so a bracket crossing another reads as passing over it */
 .ss-arcs-svg .arc-halo { fill: none; stroke: #fff; stroke-width: 6; stroke-linejoin: miter; stroke-linecap: butt; pointer-events: none; }
 .ss-arcs-svg .arc-line { stroke-linejoin: miter; stroke-linecap: butt; }
+
+/* The V of CaV is a subscript everywhere, the header name included */
+.atlas-brand-name sub, .atlas-footer-title sub, .tv-title sub { font-size: 0.68em; line-height: 0; vertical-align: -0.26em; }
+.cav-text { display: inline; }

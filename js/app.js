@@ -179,8 +179,12 @@
     };
   }
 
+  // Writes CaV with a subscript V. The result is one inline element, so inside a flex row the text and the subscript
+  // stay together instead of becoming separate items with a gap between them.
   function formatCaVHtml(escapedHtml) {
-    return String(escapedHtml || "").replace(/\bCa[Vv](?=[0-9.\s–-]|$|[),])/g, "Ca<sub>V</sub>");
+    const text = String(escapedHtml || "");
+    const out = text.replace(/\bCa[Vv](?=[0-9.\s–-]|$|[),])/g, "Ca<sub>V</sub>");
+    return out === text ? text : '<span class="cav-text">' + out + "</span>";
   }
 
   function formatNum(val, digits) {
@@ -676,6 +680,7 @@
       fetchPdbText,
       escapeHtml,
       pillHtml: (sp) => formatCaVHtml(escapeHtml(sp.pill)),
+      cavHtml: (text) => formatCaVHtml(escapeHtml(text)),
       openPose: (id) => revealPose(id),
       openSpotlight: (id) => {
         state.poseOrigin = "welcome";
@@ -3875,7 +3880,7 @@
     stage.appendChild(svg);
     const title = document.createElement("span");
     title.className = "tv-title";
-    title.textContent = "CaV–toxin complexes · Top view";
+    title.innerHTML = formatCaVHtml("CaV–toxin complexes · Top view");
     const symbols = document.createElement("span");
     symbols.className = "tv-legend";
     symbols.textContent = "\u25cf pose  \u00b7  \u25b2 second pose  \u00b7  \u25a0 experimental structure";
