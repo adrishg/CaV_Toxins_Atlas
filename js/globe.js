@@ -558,7 +558,6 @@
       $("globe-stage").classList.toggle("is-over", Boolean(q));
       scheduleToxins(q ? 90 : 220);
       syncCard();
-      renderSel();
     }
     placeTip();
   }
@@ -617,51 +616,51 @@
     scheduleToxins(0);
     syncCard();
     renderSel();
-    renderList();
+    markList(); // the rows stay as they are, so the list never jumps or loses the pointer
   }
 
+  // The card in the panel shows the selected toxin only. Hovering shows the toxin on the globe and in its corner card,
+  // never here, so the two never take turns in the same space.
   function renderSel() {
     const box = $("globe-sel");
     if (!box) return;
-    const q = G.hovered || G.pinned;
-    if (!q) { // nothing to show: no empty box
+    const q = G.pinned;
+    if (!q) {
       box.classList.add("is-idle"); // keeps its space, so nothing around it moves
       box.innerHTML = "";
       return;
     }
     box.classList.remove("is-idle");
-    const pinned = q === G.pinned;
     box.innerHTML =
-      '<div class="gs-kicker">' + (pinned ? "Selected" : "Preview") + "</div>" +
+      '<div class="gs-kicker">Selected</div>' +
       '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " \u00b7 " + ctx.escapeHtml(q.site) : "") + "</div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(stageLabel(q)) + "</div>" +
-      (pinned
-        ? '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>'
-        : '<div class="gs-actions" aria-hidden="true" style="visibility:hidden"><button type="button" class="gs-open" tabindex="-1">Open in the 3D viewer</button></div>'); // same height as when selected, so nothing moves
-    if (pinned) {
-      $("gs-open").addEventListener("click", () => ctx.openPose(q.id));
-      $("gs-clear").addEventListener("click", () => pin(null));
-    }
+      '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>';
+    $("gs-open").addEventListener("click", () => ctx.openPose(q.id));
+    $("gs-clear").addEventListener("click", () => pin(null));
   }
 
-  // With a channel picked, its toxins are listed here: hovering a row lights its dot, a click selects it.
+  // Every toxin is listed by default; picking channels narrows the list. Hovering a row lights its dot and a click selects it.
   function renderList() {
     const box = $("globe-list");
-    if (!box) return;
-    if (!G.shown.size) { // the list appears once a channel is picked
-      box.classList.add("is-idle"); // keeps its space, so nothing around it moves
-      box.innerHTML = "";
-      return;
-    }
+    if (!box || !G.pts.length) return;
     box.classList.remove("is-idle");
-    const multi = G.shown.size > 1;
+    const multi = G.shown.size !== 1; // one channel: its name is already known, so the rows leave it out
     const items = G.pts.filter(inFocus).sort((a, b) => a.t.localeCompare(b.t) || a.ch.localeCompare(b.ch));
+    box.scrollTop = 0;
     box.innerHTML = items
       .map((q) => '<button type="button" class="gl-row" data-id="' + ctx.escapeHtml(q.id) + '" aria-pressed="' + (q === G.pinned ? "true" : "false") + '"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gl-name"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + '</span><span class="gl-meta">' + (multi ? q.ch.replace(/^Cav/, "") + " \u00b7 " : "") + stageShort(q) + "</span></button>")
       .join("");
-    const sel = box.querySelector('[aria-pressed="true"]');
-    if (sel) sel.scrollIntoView({ block: "nearest" });
+    markList(true);
+  }
+
+  // Only the selected row changes when something is picked; the rows themselves are not rebuilt.
+  function markList(scroll) {
+    const box = $("globe-list");
+    if (!box) return;
+    box.querySelectorAll(".gl-row").forEach((row) => row.setAttribute("aria-pressed", G.pinned && row.getAttribute("data-id") === G.pinned.id ? "true" : "false"));
+    if (scroll) { const sel = box.querySelector('[aria-pressed="true"]'); if (sel) sel.scrollIntoView({ block: "nearest" }); }
   }
 
   function bindList() {
