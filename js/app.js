@@ -2261,6 +2261,8 @@
 
     document.getElementById("btn-download-pdb").disabled = false;
 
+    renderFunnel(pose);
+
     // Quantitative Metrics Grid
     document.getElementById("m-isc").textContent = pose.med10_I_sc != null ? formatNum(pose.med10_I_sc, 2) : pose.is_exp ? "n/a" : "Pending";
     document.getElementById("m-isc-note").textContent =
@@ -2390,8 +2392,78 @@
       .join("");
   }
 
+  // FlexPepDock funnel of one docked pose: every decoy as interface RMSD against interface score, colored by total score.
+  // The three numbers per decoy come from data/funnels/<pose_id>.json (scripts/export_funnels.py); nothing else is stored here.
+  const FUNNEL_COLORS = ["#3b0f70", "#8c2981", "#de4968", "#fe9f6d", "#fecf92"];
+  function funnelColor(t) {   // t: 0 = best total score ... 1 = the 95th percentile or worse
+    const k = Math.min(Math.max(t, 0), 1) * (FUNNEL_COLORS.length - 1), i = Math.min(Math.floor(k), FUNNEL_COLORS.length - 2), f = k - i;
+    const a = FUNNEL_COLORS[i], b = FUNNEL_COLORS[i + 1], c = (hex, j) => parseInt(hex.slice(1 + 2 * j, 3 + 2 * j), 16);
+    return "rgb(" + [0, 1, 2].map((j) => Math.round(c(a, j) + (c(b, j) - c(a, j)) * f)).join(",") + ")";
+  }
+
+  async function renderFunnel(pose) {
+    const sec = document.getElementById("insp-funnel"), host = document.getElementById("insp-funnel-plot");
+    if (!sec || !host) return;
+    state.funnelFor = pose ? pose.pose_id : null;
+    sec.hidden = true;
+    host.innerHTML = "";
+    if (!pose || pose.is_exp || pose.med10_I_sc == null) return;
+    if (!state.funnels) state.funnels = new Map();
+    let d = state.funnels.get(pose.pose_id);
+    if (!d) {
+      try {
+        const resp = await fetch("data/funnels/" + encodeURIComponent(pose.pose_id) + ".json");
+        if (!resp.ok) return;
+        d = await resp.json();
+      } catch (err) { return; }
+      state.funnels.set(pose.pose_id, d);
+    }
+    if (state.funnelFor !== pose.pose_id) return;   // another pose was opened while this one loaded
+    drawFunnel(host, d);
+    sec.hidden = false;
+  }
+
+  function drawFunnel(host, d) {
+    const [qr, qi, qt] = d.q, n = d.rms.length;
+    const rms = d.rms.map((v) => v / qr), isc = d.isc.map((v) => v / qi), tot = d.tot.map((v) => v / qt);
+    const sortedAsc = (a) => a.slice().sort((x, y) => x - y);
+    const tS = sortedAsc(tot), tmin = tS[0], t95 = tS[Math.floor(0.95 * (tS.length - 1))], tspan = Math.max(t95 - tmin, 1e-6);
+    const rS = sortedAsc(rms), xmax = Math.max(2, Math.ceil(rS[Math.floor(0.99 * (rS.length - 1))]));
+    const ymin = Math.floor(Math.min(...isc) / 10) * 10, ymax = Math.min(0, Math.ceil(Math.max(...isc) / 10) * 10);
+    const W = 360, H = 272, L = 42, R = 10, T = 10, B = 64, pw = W - L - R, ph = H - T - B;
+    const X = (v) => L + (v / xmax) * pw, Y = (v) => T + ((ymax - v) / (ymax - ymin)) * ph;
+    const star = d.star, topSet = new Set(d.top);
+    let out = '<svg class="funnel-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="FlexPepDock decoys of this pose: interface score against interface RMSD">';
+    out += '<defs><clipPath id="funnel-clip"><rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></clipPath>' +
+      '<linearGradient id="funnel-bar">' + FUNNEL_COLORS.map((c, i) => '<stop offset="' + (i / (FUNNEL_COLORS.length - 1)) + '" stop-color="' + c + '"/>').join("") + "</linearGradient></defs>";
+    const yStep = ymax - ymin > 70 ? 20 : 10, xStep = xmax > 8 ? 2 : 1;
+    for (let v = Math.ceil(ymin / yStep) * yStep; v <= ymax; v += yStep) out += '<line class="fn-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="fn-tick" x="' + (L - 4) + '" y="' + (Y(v) + 2.6) + '" text-anchor="end">' + (v < 0 ? "\u2212" + Math.abs(v) : v) + "</text>";
+    for (let v = 0; v <= xmax; v += xStep) out += '<line class="fn-grid" y1="' + T + '" y2="' + (T + ph) + '" x1="' + X(v) + '" x2="' + X(v) + '"/><text class="fn-tick" x="' + X(v) + '" y="' + (T + ph + 11) + '" text-anchor="middle">' + v + "</text>";
+    out += '<rect class="fn-frame" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/><g clip-path="url(#funnel-clip)">';
+    let outside = 0;
+    for (let i = 0; i < n; i++) {
+      if (rms[i] > xmax || isc[i] < ymin || isc[i] > ymax) { outside++; continue; }
+      if (topSet.has(i)) continue;
+      out += '<circle cx="' + X(rms[i]).toFixed(1) + '" cy="' + Y(isc[i]).toFixed(1) + '" r="1.7" fill="' + funnelColor((tot[i] - tmin) / tspan) + '" fill-opacity="0.85"/>';
+    }
+    d.top.forEach((i) => { out += '<circle cx="' + X(rms[i]).toFixed(1) + '" cy="' + Y(isc[i]).toFixed(1) + '" r="3.2" fill="' + funnelColor((tot[i] - tmin) / tspan) + '" stroke="#fff" stroke-width="0.8"/>'; });
+    out += '<line class="fn-best" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(isc[star]) + '" y2="' + Y(isc[star]) + '"/></g>';
+    const sx = X(rms[star]), sy = Y(isc[star]);
+    out += '<polygon class="fn-star" transform="translate(' + sx.toFixed(1) + " " + sy.toFixed(1) + ')" points="0,-5.6 1.6,-1.8 5.4,-1.7 2.5,0.8 3.4,4.6 0,2.4 -3.4,4.6 -2.5,0.8 -5.4,-1.7 -1.6,-1.8"/>';
+    out += '<text class="fn-val" x="' + (W - R - 2) + '" y="' + (Y(isc[star]) - 3) + '" text-anchor="end">best: ' + formatNum(isc[star], 1) + " REU \u00b7 " + formatNum(rms[star], 2) + " \u00c5</text>";
+    out += '<text class="fn-axis" x="' + (L + pw / 2) + '" y="' + (T + ph + 24) + '" text-anchor="middle">Interface RMSD (\u00c5)</text>' +
+      '<text class="fn-axis" transform="translate(9 ' + (T + ph / 2) + ') rotate(-90)" text-anchor="middle">I<tspan baseline-shift="sub" font-size="6">sc</tspan> (REU)</text>';
+    out += '<rect x="' + L + '" y="' + (H - 26) + '" width="' + pw + '" height="7" fill="url(#funnel-bar)" rx="1"/>' +
+      '<text class="fn-tick" x="' + L + '" y="' + (H - 11) + '">best total score</text><text class="fn-tick" x="' + (W - R) + '" y="' + (H - 11) + '" text-anchor="end">95th percentile</text></svg>';
+    host.innerHTML = out +
+      '<p class="funnel-note">Each dot is one FlexPepDock decoy (' + d.n.toLocaleString("en-US") + '), colored by its total score. The large dots are the ten best interface scores among the 10% of decoys with the lowest total score (ASBS); the star is the best of them and the dotted line marks its score.' +
+      (outside ? " " + outside + " decoys fall outside the axes and are not drawn." : "") + "</p>";
+  }
+
   function renderUnconvergedInspector(catItem) {
     if (!catItem) return;
+    const fsec = document.getElementById("insp-funnel");
+    if (fsec) { fsec.hidden = true; state.funnelFor = null; }
     document.getElementById("insp-swatch").style.background = "#969696";
     document.getElementById("insp-name").textContent = catItem.toxin_id + " · " + catItem.toxin_name;
     document.getElementById("insp-meta").innerHTML =
@@ -3126,7 +3198,7 @@
   async function renderToxinLanding(toxinId, box) {
     if (!box || !state.atlas) return;
     let tv = state.landTv;
-    if (!tv) { try { const resp = await fetch("data/top_view.json"); if (!resp.ok) return; tv = state.landTv = await resp.json(); } catch (err) { return; } }
+    if (!tv) { try { const resp = await fetch("data/top_view.json?v=20261229b"); if (!resp.ok) return; tv = state.landTv = await resp.json(); } catch (err) { return; } }
     if (state.toxinPanelFor !== toxinId || !box.isConnected) return;
     const byId = new Map((state.atlas.poses || []).map((p) => [p.pose_id, p]));
     const order = (ch) => CHANNEL_ORDER.indexOf(ch);

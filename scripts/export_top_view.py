@@ -63,7 +63,7 @@ sil_lines = "".join(path_d(p) for p in cl.get_paths() if len(p.vertices))
 plt.close(fig)
 
 # ---- side silhouette: the same recipe on (x, z), z up (SVG y = -z) -------------------------
-ZLO, ZHI = -50.0, 75.0
+ZLO, ZHI = -R, R  # the same 160 x 160 A square as the top view, centered on the membrane midplane: the whole channel fits (z from -59 to +48 A)
 sx, sz = load_channel_overlays(["Cav1.2"])["Cav1.2"]["side"]
 nz = int(round(180 * (ZHI - ZLO) / (2 * R)))
 shist, sxe, sze = np.histogram2d(sx, sz, bins=[180, nz], range=[[-R, R], [ZLO, ZHI]])

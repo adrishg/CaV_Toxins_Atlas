@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229zs" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229zu" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -447,6 +447,14 @@
               </div>
             </div>
 
+            <!-- FlexPepDock funnel: one dot per decoy, from data/funnels/<pose_id>.json (docked poses only) -->
+            <div class="inspector-section funnel-section" id="insp-funnel" hidden>
+              <div class="section-header">
+                <h3 class="section-title">FlexPepDock funnel</h3>
+              </div>
+              <div id="insp-funnel-plot"></div>
+            </div>
+
             <!-- Mature Sequence, Disulfides, PTMs & Paratope Map -->
             <div class="inspector-section">
               <div class="section-header">
@@ -640,6 +648,6 @@
 
   <script src="js/soft_look.js?v=20261228g"></script>
   <script src="js/globe.js?v=20261229p"></script>
-  <script src="js/app.js?v=20261229zt"></script>
+  <script src="js/app.js?v=20261229zw"></script>
 </body>
 </html>
