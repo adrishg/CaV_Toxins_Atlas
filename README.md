@@ -17,6 +17,10 @@ The site is served by GitHub Pages from the `main` branch, root folder. It becom
 
 Animal icons are placeholders in `assets/animals/`; replace the files and keep the names. The comparison data in `data/selectivity.json` comes from `scripts/export_selectivity.py`, which reads the analysis repository on this machine. The globe's layout in `data/globe.json` comes from `scripts/export_globe.py`, which reads only `data/atlas_index.json`; rerun it whenever poses are added or removed. The toxins the globe draws in place come from `data/toxin_chains.json` (backbone only, 0.5 MB), written by `scripts/export_toxin_chains.py` from the structure files; rerun it after a pose is re-modeled. When poses change, `data/top_view.json` (`scripts/export_top_view.py`) is the third generated file to refresh.
 
+Addresses: every page has its own (`#overview`, `#explorer`, `#catalog`, `#pose=<id>`), so Back, Forward and shared links work.
+
+Curator notes: the dataset carries working notes ("from memory only", "not retrieved in this pass", "user-supplied"). `cleanNote()` in `js/app.js` removes them as the data loads, so they never reach the page and a regenerated `atlas_index.json` cannot bring them back. If a new kind of note appears, add its wording to `NOTE_PROCESS`.
+
 Search: type a toxin name, T-number, UniProt ID, organism or channel (for example `calci` or `Cav2.2`) in the header box. Results are grouped into Channels, Toxins and Complexes. Use the arrow keys and `Enter` to open one.
 
 Keyboard: `/` focuses the header search, `Esc` clears it.

@@ -45,6 +45,9 @@
 
   const state = {
     atlas: null,
+    routePoseId: null,
+    applyingRoute: false,
+    routeQueued: false,
     view: "welcome", // the page on screen: welcome, overview, explorer or taxonomy (the Catalog)
     explorerMode: "globe",
     poseOrigin: "globe", // where the open pose was picked from, so its back button can return there
@@ -217,6 +220,53 @@
   // Initialization
   // -------------------------------------------------------------------------
 
+  // Working notes from building the dataset ("from memory only", "not retrieved in this pass", "user-supplied") are
+  // for the curators, not for visitors. They are removed once, as the data loads, so a regenerated atlas_index.json
+  // cannot bring them back.
+  const NOTE_PROCESS = /\b(?:not retrieved|retrieved|user-supplied|from memory|this pass|this session|not independently|abstract empty|accession was checked|mass check|cleared stale|do not use without|memory)\b/i;
+
+  function cleanNote(text) {
+    if (typeof text !== "string" || !text) return text;
+    const t = text
+      .replace(/PMID n\/a retrieved: /g, "PMID not available: ")
+      .replace(/COMPUTED IN THIS SESSION/g, "Computed")
+      .replace(/\bmy own\s+/gi, "")
+      .replace(/\bmy calc\b/gi, "the contact calculation")
+      .replace(/\bmy\b/g, "the").replace(/\bMy\b/g, "The")
+      .replace(/ADDED IN THIS SESSION(?: \(numbering\))?:?/g, "")
+      .replace(/\s*\([^)]*\bretrieved\b[^)]*\)/gi, "")
+      .replace(/(?:^|\s)none found\s*\|\s*/gi, " ");
+    const parts = t.replace(/([.;])\s+/g, "$1\u0001").replace(/\s+\|\s+/g, "\u0001").split("\u0001");
+    return parts
+      .filter((part) => !NOTE_PROCESS.test(part))
+      .join(" ")
+      .replace(/\s{2,}/g, " ")
+      .replace(/^[\s|;.]+|[\s|]+$/g, "")
+      .trim();
+  }
+
+  function sanitizeAtlas(atlas) {
+    const fix = (rec) => {
+      if (!rec || typeof rec !== "object") return;
+      for (const key of ["key_toxin_residues", "lit_channel_residues", "ptms", "uniprot"]) {
+        if (typeof rec[key] === "string") rec[key] = cleanNote(rec[key]);
+      }
+      if (typeof rec.disulfide_status === "string") rec.disulfide_status = cleanNote(rec.disulfide_status) || "Not annotated";
+      if (typeof rec.family_fold === "string") rec.family_fold = rec.family_fold.replace(/,? not verified here/i, "");
+      if (typeof rec.selectivity_class === "string") rec.selectivity_class = rec.selectivity_class.replace(/\s*\(newly admitted[^)]*\)/i, "");
+      if (Array.isArray(rec.references)) {
+        for (const ref of rec.references) {
+          if (ref && typeof ref.title === "string") {
+            ref.title = ref.title.replace(/\s*\((?:title from user-supplied link text|title not independently retrieved)[^)]*\)/gi, "").trim();
+          }
+        }
+      }
+    };
+    Object.values(atlas.toxins || {}).forEach(fix);
+    (atlas.catalog || []).forEach(fix);
+    (atlas.poses || []).forEach(fix);
+  }
+
   async function init() {
     const viewerEl = document.getElementById("mol-viewer");
     SoftLook.installLighting(); // before any viewer is created
@@ -232,6 +282,7 @@
       throw new Error("Could not load data/atlas_index.json (" + resp.status + ")");
     }
     state.atlas = await resp.json();
+    sanitizeAtlas(state.atlas);
 
     // Index all 158 main poses
     for (const p of state.atlas.poses) {
@@ -291,18 +342,17 @@
     syncToolbarButtons();
     applyFiltersAndRenderTable();
 
-    // Editing #pose=<id> by hand (or following a link on an open page) loads that pose.
-    // loadPoseScene writes the hash with replaceState, which does not fire this event.
-    window.addEventListener("hashchange", () => {
-      const id = readPoseFromHash();
-      if (id && id !== state.activePoseId && state.allPosesById.has(id)) revealPose(id);
-    });
+    // Each page has its own address (#overview, #explorer, #catalog, #pose=<id>), so Back and Forward work and a
+    // link opens the page it was copied from. The browser's own scroll restoring is turned off; the pages restore it.
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    window.addEventListener("hashchange", applyRouteFromHash);
 
     const deepPoseId = readPoseFromHash();
     if (deepPoseId && state.allPosesById.has(deepPoseId)) {
       await revealPose(deepPoseId);
       return;
     }
+    if (location.hash) applyRouteFromHash();
 
     // No pose is preloaded: the Explorer opens on the atlas globe, and a pose loads when someone picks one.
   }
@@ -313,18 +363,59 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
 
+  // ---- addresses --------------------------------------------------------
+  function routeHash() {
+    if (state.view === "overview") return "#overview";
+    if (state.view === "taxonomy") return "#catalog";
+    if (state.view === "explorer") {
+      return state.explorerMode === "pose" && state.routePoseId ? "#pose=" + encodeURIComponent(state.routePoseId) : "#explorer";
+    }
+    return "";
+  }
+
+  // Several calls can change the page in one go (switch view, set the mode, load the pose); the address is written once
+  // afterwards, as a new history entry.
+  function queueRoute() {
+    if (state.applyingRoute || state.routeQueued) return;
+    state.routeQueued = true;
+    queueMicrotask(() => {
+      state.routeQueued = false;
+      if (state.applyingRoute) return;
+      const next = routeHash();
+      if (location.hash === next) return;
+      history.pushState(null, "", location.pathname + location.search + next);
+    });
+  }
+
+  // Back, Forward, or a hash typed by hand: show the page the address names, without writing a new entry.
+  function applyRouteFromHash() {
+    const h = location.hash;
+    const id = readPoseFromHash();
+    state.applyingRoute = true;
+    clearTimeout(state.routeTimer);
+    state.routeTimer = setTimeout(() => { state.applyingRoute = false; }, 120);
+    if (id) {
+      const same = state.view === "explorer" && state.explorerMode === "pose" && state.routePoseId === id;
+      if (state.allPosesById.has(id) && !same) revealPose(id);
+    } else if (h === "#overview") switchView("overview");
+    else if (h === "#catalog") switchView("taxonomy");
+    else if (h === "#explorer") switchView("explorer");
+    else switchView("welcome");
+  }
+
   // The Explorer has two screens. "globe" is the atlas: every pose is a dot on a sphere around the channel.
   // "pose" is the viewer for one complex. Menu clicks open the globe; picking a pose, an example or a table row opens
   // the viewer, so those callers set the mode right after they switch views.
   function setExplorerMode(mode) {
+    if (mode !== state.explorerMode && !state.applyingRoute) window.scrollTo(0, 0);
     state.explorerMode = mode;
     const g = document.getElementById("explorer-globe");
     const p = document.getElementById("explorer-pose");
     if (g) g.hidden = mode !== "globe";
     if (p) p.hidden = mode !== "pose";
-    if (mode === "globe" && readPoseFromHash()) history.replaceState(null, "", location.pathname + location.search);
     syncGlobe();
     if (mode === "pose") updateBackButton();
+    queueRoute();
     if (mode === "pose" && state.viewer) {
       requestAnimationFrame(() => {
         state.viewer.resize();
@@ -336,7 +427,7 @@
   function updateBackButton() {
     const btn = document.getElementById("btn-back-globe");
     if (!btn) return;
-    const labels = { globe: "\u2190 Atlas view", welcome: "\u2190 Back to Welcome", overview: "\u2190 Back to Overview", taxonomy: "\u2190 Back to Catalog" };
+    const labels = { globe: "\u2190 Atlas view", welcome: "\u2190 Back home", overview: "\u2190 Back to Overview", taxonomy: "\u2190 Back to Catalog" };
     btn.textContent = labels[state.poseOrigin] || labels.globe;
     btn.title = state.poseOrigin === "globe" || !labels[state.poseOrigin] ? "Back to the atlas globe" : btn.textContent.replace("\u2190 ", "");
   }
@@ -399,8 +490,13 @@
     document.querySelectorAll(".nav-tab[data-view]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-view") === viewName);
     });
+    if (viewName !== from) {
+      if (state.applyingRoute) requestAnimationFrame(() => window.scrollTo(0, state.viewScroll[viewName] || 0));
+      else window.scrollTo(0, 0);
+    }
     if (viewName === "explorer" && !(opts && opts.pose)) setExplorerMode("globe");
     else syncGlobe();
+    queueRoute();
   }
 
   function renderOverviewSpotlights() {
@@ -871,7 +967,8 @@
       // No converged 3D complex: clear the stale viewer, explain why, show curated details
       if (state.viewer) state.viewer.removeAllModels();
       state.activePoseId = null;
-      history.replaceState(null, "", location.pathname + location.search);
+      state.routePoseId = null;
+      queueRoute();
       // Drop the previous spotlight banner and pose heading so they cannot contradict this toxin
       clearSpotlightBanner();
       const toxinLabel = catItem ? catItem.toxin_id + " " + catItem.toxin_name : toxinId;
@@ -911,7 +1008,8 @@
     const pose = state.allPosesById.get(primaryPoseId);
     if (!pose) return;
     hideViewerEmpty();
-    history.replaceState(null, "", "#pose=" + encodeURIComponent(primaryPoseId));
+    state.routePoseId = primaryPoseId;
+    queueRoute();
 
     const myToken = ++state.renderToken;
     const loadingEl = document.getElementById("viewer-loading");
@@ -3104,6 +3202,7 @@
       const org = String(c.organism || "").split("(")[0].trim();
       return {
         type: "toxin",
+        modeled: n > 0,
         id: c.toxin_id,
         label: c.toxin_name || c.toxin_id,
         sub: [c.toxin_id, org, n ? n + " complexes" : "no converged complex"].filter(Boolean).join(" · "),
@@ -3145,6 +3244,7 @@
     const channels = hits(idx.channels);
     const toxins = hits(idx.toxins).sort(
       (a, b) =>
+        Number(b.modeled) - Number(a.modeled) || // toxins that have a complex to open come first
         Number(b.label.toLowerCase().startsWith(q)) - Number(a.label.toLowerCase().startsWith(q)) ||
         a.label.localeCompare(b.label)
     );
@@ -3227,6 +3327,7 @@
     const pose = state.allPosesById.get(poseId);
     if (!pose) return;
     clearSpotlightBanner();
+    state.routePoseId = poseId;
     switchView("explorer", { pose: true });
     setExplorerMode("pose");
     await selectPose(poseId);
@@ -3847,12 +3948,30 @@
     const btnLink = document.getElementById("btn-copy-link");
     if (btnLink) {
       btnLink.addEventListener("click", async () => {
+        let copied = false;
         try {
           await navigator.clipboard.writeText(location.href);
-          btnLink.textContent = "Link copied";
+          copied = true;
         } catch (err) {
-          btnLink.textContent = "Copy failed";
+          // Some embedded browsers block the clipboard API; the older route still works there.
+          try {
+            const box = document.createElement("textarea");
+            box.value = location.href;
+            box.setAttribute("readonly", "");
+            box.style.cssText = "position:fixed;opacity:0;";
+            document.body.appendChild(box);
+            box.select();
+            copied = document.execCommand("copy");
+            document.body.removeChild(box);
+          } catch (err2) {
+            copied = false;
+          }
         }
+        if (!copied) {
+          window.prompt("Copy this link", location.href);
+          return;
+        }
+        btnLink.textContent = "Link copied";
         setTimeout(() => { btnLink.textContent = "Copy link"; }, 1600);
       });
     }
@@ -3993,6 +4112,17 @@
       await toggleOverlaysInPlace(allActive ? new Set() : new Set(companions.map((c) => c.pose_id)));
     });
 
+    const skip = document.getElementById("skip-link");
+    if (skip) {
+      skip.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        const view = ["view-welcome", "view-overview", "view-explorer", "view-taxonomy"].map((id) => document.getElementById(id)).find((el) => el && el.style.display !== "none");
+        if (!view) return;
+        view.setAttribute("tabindex", "-1");
+        view.focus();
+      });
+    }
+
     // Back to the atlas globe from the viewer
     const backBtn = document.getElementById("btn-back-globe");
     if (backBtn) {
@@ -4002,7 +4132,6 @@
           setExplorerMode("globe");
           return;
         }
-        history.replaceState(null, "", location.pathname + location.search);
         switchView(origin);
         requestAnimationFrame(() => window.scrollTo(0, state.viewScroll[origin] || 0));
       });
@@ -4038,7 +4167,8 @@
     });
 
     window.addEventListener("resize", () => {
-      if (state.viewer) state.viewer.resize();
+      // a hidden viewer has no size; drawing it is what fills the console with "framebuffer is incomplete"
+      if (state.viewer && state.view === "explorer" && state.explorerMode === "pose") state.viewer.resize();
     });
   }
 

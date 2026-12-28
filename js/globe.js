@@ -591,6 +591,8 @@
       if (q) ctx.openPose(q.id);
     }, opts);
     stage.addEventListener("pointercancel", () => { G.pointerDown = null; G.dragging = false; G.pointerInside = false; setHover(null); }, opts);
+    // On the Welcome page the globe fills the first screen, so the wheel must keep scrolling the page rather than zoom.
+    stage.addEventListener("wheel", (ev) => { if (G.lean) ev.stopPropagation(); }, { capture: true, passive: true });
     stage.addEventListener("wheel", () => { G.dirty = true; }, { passive: true });
     stage.addEventListener("keydown", (ev) => {
       if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
