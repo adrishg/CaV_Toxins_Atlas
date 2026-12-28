@@ -3263,8 +3263,8 @@
     const vals = list.map((q) => (hasIsc(q) ? Math.abs(q.isc) : 0));
     const grid = Math.max(...vals) > 60 ? 20 : 10;
     const top = Math.max(grid * 2, Math.ceil(Math.max(...vals) / grid) * grid);
-    const W = 360, X0 = 40, X1 = 352, Y0 = 20, PH = 140, slot = (X1 - X0) / list.length, bw = Math.min(30, slot * 0.64), sc = PH / top;
-    const bars = mk("svg", { viewBox: "0 0 " + W + " 212", role: "group", "aria-label": "Interface score of each pose of " + name + ", Rosetta energy units" });
+    const W = 360, X0 = 40, X1 = 352, Y0 = 42, PH = 140, slot = (X1 - X0) / list.length, bw = Math.min(30, slot * 0.64), sc = PH / top;
+    const bars = mk("svg", { viewBox: "0 0 " + W + " 234", role: "group", "aria-label": "Interface score of each pose of " + name + ", Rosetta energy units" });
     for (let v = 0; v <= top; v += grid) {
       mk("line", { class: v === 0 ? "bar-zero" : "bar-grid", x1: X0, y1: Y0 + v * sc, x2: X1, y2: Y0 + v * sc }, bars);
       mk("text", { class: "bar-tick", x: X0 - 4, y: Y0 + v * sc + 2.6, "text-anchor": "end" }, bars).textContent = v === 0 ? "0" : "\u2212" + v;
@@ -3274,7 +3274,7 @@
       const cx = X0 + slot * (i + 0.5), g = mk("g", { class: "land-bar", "data-id": q.id, tabindex: 0, role: "button", "aria-pressed": "false",
         "aria-label": chName(q.ch) + ", " + q.site + (q.many ? ", pose " + q.nth : "") + (hasIsc(q) ? ", interface score " + formatNum(q.isc, 1) : ", not docked yet") + ". Select" }, bars);
       mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.many ? " \u00b7 pose " + q.nth : "") + (hasIsc(q) ? " \u00b7 I_sc " + formatNum(q.isc, 1) + " REU" : " \u00b7 not docked yet");
-      mk("rect", { class: "bar-hit", x: cx - slot / 2, y: 2, width: slot, height: 208 }, g);
+      mk("rect", { class: "bar-hit", x: cx - slot / 2, y: 2, width: slot, height: 230 }, g);
       if (hasIsc(q)) {
         const h = Math.abs(q.isc) * sc;
         mk("rect", { class: "bar-body", x: cx - bw / 2, y: Y0, width: bw, height: h, fill: edgeOf(q.ch) }, g);
@@ -3284,6 +3284,21 @@
       if (q.many) mk("text", { class: "bar-x2", x: cx, y: Y0 + PH + 34, "text-anchor": "middle" }, g).textContent = "pose " + q.nth;
       if (isVsd(q.site)) mk("text", { class: "bar-x2 is-vsd", x: cx, y: Y0 + PH + (q.many ? 44 : 34), "text-anchor": "middle" }, g).textContent = "VSD";
     });
+    // the bars of one channel are grouped under a bracket in the channel's color, named when it fits; the key above names them all
+    for (let i = 0; i < list.length;) {
+      let j = i;
+      while (j + 1 < list.length && list[j + 1].ch === list[i].ch) j++;
+      const gx1 = X0 + slot * i, gx2 = X0 + slot * (j + 1);
+      mk("line", { class: "bar-group", x1: gx1 + 5, x2: gx2 - 5, y1: Y0 - 15, y2: Y0 - 15, stroke: edgeOf(list[i].ch) }, bars);
+      if (gx2 - gx1 >= 40) mk("text", { class: "bar-glabel", x: (gx1 + gx2) / 2, y: Y0 - 21, "text-anchor": "middle" }, bars).innerHTML = "Ca<tspan baseline-shift=\"sub\" font-size=\"5.4\">V</tspan>" + chShort(list[i].ch);
+      i = j + 1;
+    }
+    const key = document.createElement("div");
+    key.className = "sel-key bar-key";
+    key.innerHTML = '<span class="sel-key-lead">Channel</span>' + chans.map((ch) =>
+      '<span class="sel-key-item"><i class="bar-swatch" style="background:' + escapeHtml(edgeOf(ch)) + '"></i>' + formatCaVHtml(chName(ch)) +
+      (perChannel.get(ch) > 1 ? "<em>" + perChannel.get(ch) + " poses</em>" : "") + "</span>").join("");
+    plotEl.appendChild(key);
     plotEl.appendChild(bars);
     const note = document.createElement("p");
     note.className = "sel-land-note";
