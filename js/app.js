@@ -52,7 +52,6 @@
     explorerMode: "pose", // the Explorer is always the pose viewer; the globe lives on Home
     navAxis: "toxin", // what Previous and Next step along: "toxin" or "channel"
     explorerReady: false, // true once a pose has been opened, so the tab can return to it
-    poseOrigin: "welcome", // where the open pose was picked from, so its back button can return there
     viewScroll: {},
     randomRecent: [],
     allPosesById: new Map(),
@@ -420,7 +419,6 @@
     const p = document.getElementById("explorer-pose");
     if (p) p.hidden = false;
     syncGlobe();
-    updateBackButton();
     queueRoute();
     if (state.viewer) {
       requestAnimationFrame(() => {
@@ -652,15 +650,6 @@
     document.title = parts.length ? parts.join(" \u00b7 ") + " \u00b7 " + BASE_TITLE : BASE_TITLE;
   }
 
-  function updateBackButton() {
-    const btn = document.getElementById("btn-back-globe");
-    if (!btn) return;
-    const where = { welcome: "Back to Home", overview: "Back to About", taxonomy: "Back to the Catalog" };
-    btn.textContent = "\u2190 Back";
-    btn.title = where[state.poseOrigin] || where.welcome;
-    btn.setAttribute("aria-label", btn.title);
-  }
-
   // The globe turns and draws only while it is on screen.
   function syncGlobe() {
     const globe = window.AtlasGlobe;
@@ -684,7 +673,6 @@
       cavHtml: (text) => formatCaVHtml(escapeHtml(text)),
       openPose: (id) => revealPose(id),
       openSpotlight: (id) => {
-        state.poseOrigin = "welcome";
         setExplorerMode("pose");
         activateSpotlight(id);
       },
@@ -699,7 +687,6 @@
     const notice = document.getElementById("route-notice");
     if (notice) notice.hidden = true; // a "pose not found" note belongs to the page it was shown on
     state.viewScroll[from] = window.scrollY;
-    if (viewName === "explorer" && from !== "explorer") state.poseOrigin = from;
     state.view = viewName;
     const wl = document.getElementById("view-welcome");
     if (wl) wl.style.display = viewName === "welcome" ? "block" : "none";
@@ -4440,19 +4427,6 @@
       });
     }
 
-    // Back to the atlas globe from the viewer
-    const backBtn = document.getElementById("btn-back-globe");
-    if (backBtn) {
-      backBtn.addEventListener("click", () => {
-        const origin = state.poseOrigin;
-        if (!origin || origin === "explorer") {
-          switchView("welcome");
-          return;
-        }
-        switchView(origin);
-        requestAnimationFrame(() => window.scrollTo(0, state.viewScroll[origin] || 0));
-      });
-    }
     const noticeClose = document.getElementById("route-notice-close");
     if (noticeClose) noticeClose.addEventListener("click", () => { document.getElementById("route-notice").hidden = true; });
     const noticeCat = document.getElementById("route-notice-catalog");
