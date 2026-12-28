@@ -533,7 +533,7 @@
     }
     const stageLine = q.exp ? "Experimental structure · PDB " + q.pdb + " · " + q.res + " Å" : q.rk === 1 ? (q.s2 ? "Stage 2 · validated" : "Stage 1 · converged") : "Second pose (bimodal)";
     tip.innerHTML =
-      '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
+      '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gt-text"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</span></div>" +
       '<div class="gt-meta">' + ctx.cavHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
       '<div class="gt-meta">' + ctx.escapeHtml(stageLine) + "</div>" +
       '<div class="gt-go">' + "Click to select" + "</div>";
@@ -632,10 +632,9 @@
     }
     box.classList.remove("is-idle");
     box.innerHTML =
-      '<div class="gs-kicker">Selected</div>' +
-      '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
-      '<div class="gs-meta">' + ctx.cavHtml(chName(q.ch)) + (q.site && !q.exp ? " \u00b7 " + ctx.escapeHtml(q.site) : "") + "</div>" +
-      '<div class="gs-meta">' + ctx.escapeHtml(stageLabel(q)) + "</div>" +
+      '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gs-title">' + ctx.escapeHtml(q.name) + "</span></div>" +
+      '<div class="gs-meta">' + ctx.escapeHtml(q.t) + " \u00b7 " + ctx.cavHtml(chName(q.ch)) + " \u00b7 " + (q.exp ? "experimental structure" : q.rk === 1 ? "dominant pose" : "second pose (bimodal)") + "</div>" +
+      '<div class="gs-meta">' + ctx.escapeHtml(q.exp ? "PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5 cryo-EM" : (q.site ? q.site + " \u00b7 " : "") + (q.s2 ? "Stage 2, FlexPepDock validated" : "Stage 1, converged")) + "</div>" +
       '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>';
     $("gs-open").addEventListener("click", () => ctx.openPose(q.id));
     $("gs-clear").addEventListener("click", () => pin(null));
@@ -647,10 +646,17 @@
     if (!box || !G.pts.length) return;
     box.classList.remove("is-idle");
     const multi = G.shown.size !== 1; // one channel: its name is already known, so the rows leave it out
-    const items = G.pts.filter(inFocus).sort((a, b) => a.t.localeCompare(b.t) || a.ch.localeCompare(b.ch));
+    // One row per toxin and channel: the docked pose (Stage 2) when there is one, else the predicted pose. The other poses stay on the globe.
+    const best = new Map();
+    G.pts.filter((q) => inFocus(q) && !q.exp).forEach((q) => {
+      const k = q.t + "|" + q.ch, cur = best.get(k);
+      if (!cur || (q.s2 && !cur.s2) || (q.s2 === cur.s2 && q.rk < cur.rk)) best.set(k, q);
+    });
+    const items = [...best.values(), ...G.pts.filter((q) => inFocus(q) && q.exp)]
+      .sort((a, b) => a.t.localeCompare(b.t) || a.ch.localeCompare(b.ch) || Number(a.exp) - Number(b.exp));
     box.scrollTop = 0;
     box.innerHTML = items
-      .map((q) => '<button type="button" class="gl-row" data-id="' + ctx.escapeHtml(q.id) + '" aria-pressed="' + (q === G.pinned ? "true" : "false") + '"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gl-name"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + '</span><span class="gl-meta">' + (multi ? q.ch.replace(/^Cav/, "") + " \u00b7 " : "") + stageShort(q) + "</span></button>")
+      .map((q) => '<button type="button" class="gl-row" data-id="' + ctx.escapeHtml(q.id) + '" aria-pressed="' + (G.pinned && q.t === G.pinned.t && q.ch === G.pinned.ch && q.exp === G.pinned.exp ? "true" : "false") + '"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gl-name"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + '</span><span class="gl-meta">' + (multi ? q.ch.replace(/^Cav/, "") : "") + (q.exp ? (multi ? " \u00b7 " : "") + "PDB " + q.pdb : "") + "</span></button>")
       .join("");
     markList(true);
   }
@@ -659,7 +665,8 @@
   function markList(scroll) {
     const box = $("globe-list");
     if (!box) return;
-    box.querySelectorAll(".gl-row").forEach((row) => row.setAttribute("aria-pressed", G.pinned && row.getAttribute("data-id") === G.pinned.id ? "true" : "false"));
+    const same = (row) => { const q = G.pinned && G.pts.find((x) => x.id === row.getAttribute("data-id")); return Boolean(q) && q.t === G.pinned.t && q.ch === G.pinned.ch && q.exp === G.pinned.exp; };
+    box.querySelectorAll(".gl-row").forEach((row) => row.setAttribute("aria-pressed", same(row) ? "true" : "false"));
     if (scroll) { const sel = box.querySelector('[aria-pressed="true"]'); if (sel) sel.scrollIntoView({ block: "nearest" }); }
   }
 

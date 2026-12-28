@@ -3761,6 +3761,7 @@
     // so moving the pointer toward it never changes what it opens.
     let locked = null;
     let hovered = null;
+    let markRows = () => {};   // set below, once the toxin list exists
     const lockRing = make("circle", { class: "topview-lockring", r: 3.4, fill: "none", visibility: "hidden" }, svg);
 
     const renderReadout = () => {
@@ -3808,9 +3809,12 @@
         lockRing.setAttribute("visibility", "hidden");
       }
       renderReadout();
+      markRows(true);
     };
     const setHovered = (d) => {
+      if (hovered && hovered.node) hovered.node.classList.remove("is-peek");
       hovered = d;
+      if (d && d.node) d.node.classList.add("is-peek");
       renderReadout();
     };
 
@@ -3911,6 +3915,16 @@
     symbols.className = "tv-legend";
     symbols.textContent = "\u25cf pose  \u00b7  \u25b2 second pose  \u00b7  \u25a0 experimental structure";
     stage.append(title, symbols, tagL, tagR);
+    // On wide screens the right column is as tall as the map card, so the toxin box takes the room that is left
+    // and the readout ends on the map's bottom edge. Narrower layouts keep their fixed heights.
+    const sideEl = document.querySelector(".hero-side");
+    const syncSide = () => {
+      if (!sideEl) return;
+      sideEl.style.height = getComputedStyle(sideEl).display === "contents" ? "" : stage.getBoundingClientRect().height + "px";
+    };
+    syncSide();
+    if (window.ResizeObserver) new ResizeObserver(syncSide).observe(stage);
+    window.addEventListener("resize", syncSide);
     const hintEl = document.getElementById("topview-hint");
     if (hintEl) hintEl.textContent = `Drag the handle to compare with the ${expPoses.length} experimental structures.`;
     setSlider(0);
@@ -3962,6 +3976,60 @@
     const shown = new Set();
     const chips = new Map();
     let allChip = null;
+    const listBox = document.getElementById("topview-list");
+    const rowKey = (p) => p.t + "|" + p.ch;
+    // One row per toxin and channel (the docked pose when there is one, else the predicted one); the list follows the channel filter, and shows all of them by default.
+    const renderList = () => {
+      if (!listBox) return;
+      const multi = shown.size !== 1;
+      const seen = new Set();
+      const items = dots
+        .filter((d) => !d.p.exp && d.p.rk === 1 && (shown.size === 0 || shown.has(d.p.ch)))
+        .sort((a, b) => a.p.t.localeCompare(b.p.t) || a.p.ch.localeCompare(b.p.ch) || Number(Boolean(b.p.s2)) - Number(Boolean(a.p.s2)))
+        .filter((d) => { const k = rowKey(d.p); if (seen.has(k)) return false; seen.add(k); return true; });
+      listBox.scrollTop = 0;
+      listBox.innerHTML = "";
+      items.forEach((d) => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "topview-chip tox-chip";
+        row.dataset.key = rowKey(d.p);
+        row.title = d.p.t + " " + d.p.n + " on " + chName(d.p.ch);
+        const dot = document.createElement("span");
+        dot.className = "sw";
+        dot.style.background = d.p.c;
+        const name = document.createElement("span");
+        name.className = "tox-name";
+        name.textContent = shortToxinName(d.p.n);
+        row.append(dot, name);
+        if (multi) {
+          const meta = document.createElement("span");
+          meta.className = "n";
+          meta.textContent = d.p.ch.replace(/^Cav/, "");
+          row.appendChild(meta);
+        }
+        row._dot = d;
+        listBox.appendChild(row);
+      });
+      markRows(false);
+    };
+    markRows = (scroll) => {
+      if (!listBox) return;
+      const key = locked ? rowKey(locked.p) : null;
+      listBox.querySelectorAll(".tox-chip").forEach((row) => row.setAttribute("aria-pressed", row.dataset.key === key ? "true" : "false"));
+      if (scroll) { const sel = listBox.querySelector('[aria-pressed="true"]'); if (sel) sel.scrollIntoView({ block: "nearest" }); }
+    };
+    if (listBox) {
+      const rowDot = (ev) => { const r = ev.target.closest && ev.target.closest(".tox-chip"); return r ? r._dot : null; };
+      listBox.addEventListener("mouseover", (ev) => { const d = rowDot(ev); if (d && d !== hovered) setHovered(d); });
+      listBox.addEventListener("mouseleave", () => setHovered(null));
+      listBox.addEventListener("focusin", (ev) => { const d = rowDot(ev); if (d) setHovered(d); });
+      listBox.addEventListener("focusout", () => setHovered(null));
+      listBox.addEventListener("click", (ev) => {
+        const d = rowDot(ev);
+        if (d) setLocked(locked && rowKey(locked.p) === rowKey(d.p) ? null : d);
+      });
+    }
     const applyFilter = () => {
       stage.classList.toggle("is-filtering", shown.size > 0);
       tagR.textContent = "Atlas \u00b7 " + (shown.size ? dots.filter((d) => shown.has(d.p.ch)).length : data.poses.length);
@@ -3977,6 +4045,7 @@
       allChip.setAttribute("aria-pressed", shown.size === 0 ? "true" : "false");
       // a selected pose that the filter hides is released, so the readout never shows a hidden dot
       if (locked && shown.size > 0 && !shown.has(locked.p.ch)) setLocked(null);
+      renderList();
     };
     const famBtns = new Map();
     allChip = document.createElement("button");

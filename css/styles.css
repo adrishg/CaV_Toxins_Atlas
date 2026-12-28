@@ -3458,7 +3458,7 @@ kbd {
 /* The list and the card each own a fixed share of the panel, whether or not they have content, so nothing moves. */
 .welcome-card .globe-list { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; }
 .welcome-card .globe-sel { flex: none; height: 176px; min-height: 176px; margin-top: 0; overflow: hidden; box-sizing: border-box; }
-.welcome-card .gs-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; align-items: normal; }
+
 .globe-list.is-idle, .globe-sel.is-idle { visibility: hidden; }
 .globe-pause-mini { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
 @media (max-width: 1279px) {
@@ -3590,3 +3590,29 @@ kbd {
 .tax-tree-drawer { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
 .pose-step-label { min-width: 0; white-space: nowrap; }
 html { scroll-padding-top: 72px; }
+
+/* About: the toxins of the selected channels, as chips under the channel chips (fixed height, scrolls down) */
+.hero-side .topview-toxins { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; height: 118px; margin-top: 10px; padding: 7px; overflow-y: auto; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-surface); }
+.hero-side .tox-chip { max-width: 100%; }
+.tox-chip .tox-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topview-dot.is-peek .mark { transform: scale(1.9); stroke-width: 0.8; }
+@media (max-width: 1179px) { .hero-side .topview-toxins { height: 150px; } }
+@media (max-width: 760px) { .hero-side .topview-toxins { height: 190px; } }
+@media (min-width: 1180px) {
+  .hero-side .hero-side-pick { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .hero-side .topview-toxins { flex: 1 1 0; height: auto; min-height: 90px; }
+}
+
+/* The hover card over the Home globe has one size for every toxin: long names take two lines and are cut after that */
+.globe-tip { box-sizing: border-box; height: 112px; overflow: hidden; }
+.globe-tip .gt-text { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.globe-tip .gt-name { align-items: flex-start; }
+.globe-tip .gt-dot { margin-top: 4px; }
+.globe-tip .gt-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The selected-toxin card on Home reads like the About readout: color dot, toxin name, then the ID, channel and pose */
+.globe-sel .gs-name { display: flex; align-items: flex-start; gap: 8px; font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--ink); }
+.globe-sel .gs-name .gt-dot { flex: none; box-sizing: border-box; width: 11px; height: 11px; margin-top: 4px; border-radius: 50%; border: 1px solid #18181b; }
+.globe-sel .gs-title { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.globe-sel .gs-meta { line-height: 1.45; }
+.globe-sel:not(.is-idle) { border-color: var(--accent-dark); }
