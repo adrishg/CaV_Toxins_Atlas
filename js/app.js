@@ -50,6 +50,7 @@
     routeQueued: false,
     view: "welcome", // the page on screen: welcome, overview, explorer or taxonomy (the Catalog)
     explorerMode: "pose", // the Explorer is always the pose viewer; the globe lives on Home
+    navAxis: "toxin", // what Previous and Next step along: "toxin" or "channel"
     explorerReady: false, // true once a pose has been opened, so the tab can return to it
     poseOrigin: "welcome", // where the open pose was picked from, so its back button can return there
     viewScroll: {},
@@ -424,41 +425,197 @@
     }
   }
 
-  // The poses the Previous and Next buttons step through: every pose of the atlas, by toxin, then channel, then cluster.
-  function stepPool() {
-    if (!state._stepPool) {
-      state._stepPool = (state.atlas.poses || [])
-        .filter((p) => state.allPosesById.has(p.pose_id))
-        .sort((a, b) => a.toxin_id.localeCompare(b.toxin_id) || String(a.channel).localeCompare(String(b.channel)) || (a.cluster_rank || 1) - (b.cluster_rank || 1));
-    }
-    return state._stepPool;
+  // ---- Explorer switcher ---------------------------------------------------
+  // A complex is a toxin on a channel, so the Explorer changes either one and keeps the other. Previous and Next step
+  // along whichever axis was used last (or the one picked in the little Toxins / Channels switch).
+  const CH_ORDER = ["Cav1.1", "Cav1.2", "Cav1.3", "Cav1.4", "Cav2.1", "Cav2.2", "Cav2.3", "Cav3.1", "Cav3.2", "Cav3.3"];
+  const chLabel = (ch) => String(ch).replace("Cav", "CaV");
+
+  function swData() {
+    if (state._sw) return state._sw;
+    const rankOf = (q) => (q.is_exp ? 9 : q.cluster_rank || 1);
+    const byToxin = new Map(), byTC = new Map(), byChannel = new Map();
+    [...state.allPosesById.values()].filter((q) => !q.is_splice).forEach((q) => {
+      if (!byToxin.has(q.toxin_id)) byToxin.set(q.toxin_id, []);
+      byToxin.get(q.toxin_id).push(q);
+      const k = q.toxin_id + "|" + q.channel;
+      if (!byTC.has(k)) byTC.set(k, []);
+      byTC.get(k).push(q);
+      if (!byChannel.has(q.channel)) byChannel.set(q.channel, new Set());
+      byChannel.get(q.channel).add(q.toxin_id);
+    });
+    byTC.forEach((list) => list.sort((a, b) => rankOf(a) - rankOf(b) || String(a.pose_id).localeCompare(String(b.pose_id))));
+    const toxins = [...byToxin.keys()].sort().map((id) => {
+      const list = byToxin.get(id);
+      const lead = list.find((q) => !q.is_exp) || list[0];
+      return { id, name: lead.toxin_name || id, color: lead.hex_code, channels: new Set(list.map((q) => q.channel)).size };
+    });
+    state._sw = { byToxin, byTC, byChannel, toxins, rankOf };
+    return state._sw;
   }
 
-  function stepIndex() {
-    const pool = stepPool();
-    const id = state.routePoseId;
-    let i = pool.findIndex((p) => p.pose_id === id);
-    if (i < 0 && id) {
-      const pose = state.allPosesById.get(id);
-      if (pose) i = pool.findIndex((p) => p.toxin_id === pose.toxin_id);
+  // The pose to open for a toxin: on the given channel when it has one, otherwise on its first channel.
+  function swBestPose(toxinId, channel) {
+    const sw = swData();
+    const onChannel = sw.byTC.get(toxinId + "|" + channel);
+    if (onChannel && onChannel.length) return onChannel[0];
+    const all = (sw.byToxin.get(toxinId) || []).slice().sort((a, b) => CH_ORDER.indexOf(a.channel) - CH_ORDER.indexOf(b.channel) || sw.rankOf(a) - sw.rankOf(b));
+    return all[0] || null;
+  }
+
+  function swPoseNote(q) {
+    if (q.is_exp) return "experimental, PDB " + q.pdb_id;
+    if ((q.cluster_rank || 1) > 1) return "second cluster";
+    const part = String(q.pose_id).split("__")[2];
+    return part && !/^cluster/.test(part) ? part : "";
+  }
+
+  function closeSwMenu() {
+    if (state.swOpen) {
+      state.swOpen.menu.remove();
+      state.swOpen.btn.setAttribute("aria-expanded", "false");
+      state.swOpen = null;
     }
-    return i;
+  }
+
+  function renderSwitcher(pose, emptyLabel) {
+    const nav = document.getElementById("pose-switcher");
+    if (!nav) return;
+    closeSwMenu();
+    state.swPose = pose || null;
+    if (!pose) {
+      nav.innerHTML = '<span class="sw-static">' + formatCaVHtml(escapeHtml(emptyLabel || "")) + ' <span class="sw-note">no complex yet</span></span>';
+      return;
+    }
+    const sw = swData();
+    const list = sw.byTC.get(pose.toxin_id + "|" + pose.channel) || [pose];
+    const at = Math.max(0, list.findIndex((q) => q.pose_id === pose.pose_id));
+    const tox = sw.toxins.find((t) => t.id === pose.toxin_id);
+    const wrap = (kind, inner, label) =>
+      '<span class="sw-wrap"><button type="button" class="sw-btn" data-sw="' + kind + '" aria-haspopup="listbox" aria-expanded="false" aria-label="' + label + '">' + inner + '<span class="sw-caret" aria-hidden="true">\u25be</span></button></span>';
+    nav.innerHTML =
+      wrap("toxin", '<span class="sw-dot" style="background:' + escapeHtml((tox && tox.color) || pose.hex_code || "#71717a") + '"></span><b>' + escapeHtml(pose.toxin_id) + '</b> <span class="sw-name">' + escapeHtml(shortToxinName(pose.toxin_name)) + "</span>", "Toxin: " + escapeHtml(pose.toxin_id) + ". Change toxin") +
+      '<span class="sw-on">on</span>' +
+      wrap("channel", "<span>" + formatCaVHtml(escapeHtml(chLabel(pose.channel))) + "</span>", "Channel: " + escapeHtml(chLabel(pose.channel)) + ". Change channel") +
+      (list.length > 1 ? wrap("pose", "Pose " + (at + 1) + " of " + list.length, "Pose " + (at + 1) + " of " + list.length + ". Change pose") : "");
+    nav.querySelectorAll(".sw-btn").forEach((btn) => btn.addEventListener("click", () => openSwMenu(btn.getAttribute("data-sw"), btn)));
+  }
+
+  function openSwMenu(kind, btn) {
+    if (state.swOpen && state.swOpen.kind === kind) { closeSwMenu(); return; }
+    closeSwMenu();
+    const pose = state.swPose;
+    if (!pose) return;
+    const sw = swData();
+    let head = "", items = [], search = false;
+    if (kind === "toxin") {
+      search = true;
+      items = sw.toxins.map((t) => ({
+        key: t.id,
+        html: '<span class="sw-dot" style="background:' + escapeHtml(t.color || "#71717a") + '"></span><b>' + escapeHtml(t.id) + '</b> <span class="sw-name">' + escapeHtml(shortToxinName(t.name)) + "</span>",
+        note: t.channels + (t.channels === 1 ? " channel" : " channels"),
+        selected: t.id === pose.toxin_id,
+        text: (t.id + " " + t.name).toLowerCase().replace(/[^a-z0-9]+/g, " "),
+      }));
+    } else if (kind === "channel") {
+      head = "Channel for " + pose.toxin_id;
+      items = CH_ORDER.map((ch) => {
+        const n = (sw.byTC.get(pose.toxin_id + "|" + ch) || []).length;
+        return {
+          key: ch,
+          html: '<span class="sw-dot" style="background:' + escapeHtml(ISOFORM_DISPLAY_HEX[ch] || "#71717a") + '"></span><span>' + formatCaVHtml(escapeHtml(chLabel(ch))) + "</span>",
+          note: n ? n + (n === 1 ? " pose" : " poses") : "no complex",
+          disabled: !n,
+          selected: ch === pose.channel,
+        };
+      });
+    } else {
+      head = "Poses of " + pose.toxin_id + " on " + chLabel(pose.channel);
+      items = (sw.byTC.get(pose.toxin_id + "|" + pose.channel) || []).map((q, i) => ({ key: q.pose_id, html: "Pose " + (i + 1), note: swPoseNote(q), selected: q.pose_id === pose.pose_id }));
+    }
+
+    const menu = document.createElement("div");
+    menu.className = "sw-menu";
+    menu.innerHTML =
+      (head ? '<div class="sw-head">' + escapeHtml(head) + "</div>" : "") +
+      (search ? '<input type="search" class="sw-search" placeholder="Find a toxin" aria-label="Find a toxin" autocomplete="off" />' : "") +
+      '<div class="sw-list" role="listbox">' +
+      items.map((it, i) => '<button type="button" role="option" class="sw-item' + (it.selected ? " is-current" : "") + '" data-i="' + i + '" aria-selected="' + (it.selected ? "true" : "false") + '"' + (it.disabled ? ' aria-disabled="true"' : "") + ' tabindex="-1"><span class="sw-item-main">' + it.html + '</span><span class="sw-item-note">' + escapeHtml(it.note || "") + "</span></button>").join("") +
+      '</div><div class="sw-none" hidden>No toxin matches.</div>';
+    btn.parentElement.appendChild(menu);
+    btn.setAttribute("aria-expanded", "true");
+    state.swOpen = { kind, btn, menu };
+
+    const rows = () => [...menu.querySelectorAll(".sw-item:not([hidden]):not([aria-disabled='true'])")];
+    const pick = (i) => {
+      const it = items[i];
+      if (!it || it.disabled) return;
+      closeSwMenu();
+      const cur = state.swPose;
+      let target = null;
+      if (kind === "toxin") { state.navAxis = "toxin"; target = swBestPose(it.key, cur.channel); }
+      else if (kind === "channel") { state.navAxis = "channel"; target = (sw.byTC.get(cur.toxin_id + "|" + it.key) || [])[0]; }
+      else target = state.allPosesById.get(it.key);
+      if (target && target.pose_id !== cur.pose_id) revealPose(target.pose_id);
+      else btn.focus();
+    };
+    menu.querySelectorAll(".sw-item").forEach((el) => el.addEventListener("click", () => pick(Number(el.getAttribute("data-i")))));
+    menu.addEventListener("keydown", (e) => {
+      const list = rows();
+      const at = list.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSwMenu(); btn.focus(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); (list[at + 1] || list[0])?.focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); if (at <= 0 && search) menu.querySelector(".sw-search").focus(); else (list[at - 1] || list[list.length - 1])?.focus(); }
+    });
+    if (search) {
+      const input = menu.querySelector(".sw-search");
+      input.addEventListener("input", () => {
+        const q = input.value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        let shown = 0;
+        menu.querySelectorAll(".sw-item").forEach((el) => {
+          const ok = !q || items[Number(el.getAttribute("data-i"))].text.includes(q);
+          el.hidden = !ok;
+          if (ok) shown++;
+        });
+        menu.querySelector(".sw-none").hidden = shown > 0;
+      });
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rows()[0]?.click(); } });
+      input.focus();
+    } else {
+      (menu.querySelector(".sw-item.is-current") || rows()[0])?.focus();
+    }
+    const cur = menu.querySelector(".sw-item.is-current");
+    if (cur) cur.scrollIntoView({ block: "nearest" });
+  }
+
+  // What Previous and Next walk through: the toxins that have a complex on this channel, or the channels this toxin has.
+  function stepList() {
+    const pose = state.swPose;
+    if (!pose) return null;
+    const sw = swData();
+    if (state.navAxis === "channel") {
+      const keys = CH_ORDER.filter((ch) => sw.byTC.has(pose.toxin_id + "|" + ch));
+      return { keys, i: keys.indexOf(pose.channel), n: keys.length, toPose: (ch) => sw.byTC.get(pose.toxin_id + "|" + ch)[0], where: "for " + pose.toxin_id };
+    }
+    const keys = [...(sw.byChannel.get(pose.channel) || [])].sort();
+    return { keys, i: keys.indexOf(pose.toxin_id), n: keys.length, toPose: (t) => sw.byTC.get(t + "|" + pose.channel)[0], where: "on " + chLabel(pose.channel) };
   }
 
   function updateStepper() {
     const label = document.getElementById("pose-step-label");
     if (!label) return;
-    const i = stepIndex(), n = stepPool().length;
-    label.textContent = i >= 0 ? "Pose " + (i + 1) + " of " + n : "";
-    ["btn-pose-prev", "btn-pose-next"].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = n < 2; });
+    document.querySelectorAll(".axis-btn").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-axis") === state.navAxis ? "true" : "false"));
+    const s = stepList();
+    label.textContent = s && s.i >= 0 ? s.i + 1 + " of " + s.n : "";
+    label.title = s && s.i >= 0 ? (state.navAxis === "channel" ? "Channels " : "Toxins ") + s.where : "";
+    ["btn-pose-prev", "btn-pose-next"].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = !s || s.n < 2; });
   }
 
   function stepPose(delta) {
-    const pool = stepPool();
-    if (!pool.length) return;
-    const i = stepIndex();
-    const j = i < 0 ? 0 : (i + delta + pool.length) % pool.length;
-    revealPose(pool[j].pose_id);
+    const s = stepList();
+    if (!s || s.n < 2 || s.i < 0) return;
+    const target = s.toPose(s.keys[(s.i + delta + s.n) % s.n]);
+    if (target) revealPose(target.pose_id);
   }
 
   // The toxin the Explorer opens on the first time: Calciseptine, the first of the catalog.
@@ -488,20 +645,6 @@
     else if (names[state.view]) parts.push(names[state.view]);
     if (state.view === "explorer" && detail) parts.push("Explorer");
     document.title = parts.length ? parts.join(" \u00b7 ") + " \u00b7 " + BASE_TITLE : BASE_TITLE;
-  }
-
-  // Breadcrumb over the pose view: Atlas globe > channel > toxin. "Atlas globe" always returns to Home.
-  function setCrumbs(channelLabel, toxinLabel, channelKey) {
-    const nav = document.getElementById("pose-crumbs");
-    if (!nav) return;
-    const sep = '<span class="crumb-sep" aria-hidden="true">\u203a</span>';
-    nav.innerHTML =
-      '<button type="button" class="crumb-link" id="crumb-explorer">Atlas globe</button>' +
-      (channelLabel ? sep + (channelKey ? '<button type="button" class="crumb-link" data-channel="' + escapeHtml(channelKey) + '" title="Show this channel in the Catalog">' + formatCaVHtml(escapeHtml(channelLabel)) + "</button>" : "<span>" + formatCaVHtml(escapeHtml(channelLabel)) + "</span>") : "") +
-      sep + '<span class="crumb-here" aria-current="page">' + formatCaVHtml(escapeHtml(toxinLabel)) + "</span>";
-    document.getElementById("crumb-explorer").addEventListener("click", () => switchView("welcome"));
-    const chBtn = nav.querySelector("[data-channel]");
-    if (chBtn) chBtn.addEventListener("click", () => openCatalogWith("stage1", chBtn.getAttribute("data-channel")));
   }
 
   function updateBackButton() {
@@ -1074,7 +1217,8 @@
       clearSpotlightBanner();
       const toxinLabel = catItem ? catItem.toxin_id + " " + catItem.toxin_name : toxinId;
       document.getElementById("vp-title").textContent = toxinLabel + " · no complex";
-      setCrumbs("", toxinLabel);
+      renderSwitcher(null, toxinLabel);
+      updateStepper();
       document.getElementById("vp-subtitle").textContent = "Not converged in Stage 1";
       document.getElementById("vp-badges").innerHTML = "";
       document.getElementById("viewer-legend").innerHTML = "";
@@ -1760,7 +1904,7 @@
     document.getElementById("vp-title").innerHTML = formatCaVHtml(
       escapeHtml(pose.toxin_id + " " + pose.toxin_name + " + " + chDisp + cTag)
     );
-    setCrumbs(chDisp, pose.toxin_id + " " + pose.toxin_name, pose.channel);
+    renderSwitcher(pose);
     setPageTitle(pose.toxin_id + " " + pose.toxin_name + " + " + chDisp);
     updateStepper();
 
@@ -4266,6 +4410,8 @@
     if (noticeClose) noticeClose.addEventListener("click", () => { document.getElementById("route-notice").hidden = true; });
     const noticeCat = document.getElementById("route-notice-catalog");
     if (noticeCat) noticeCat.addEventListener("click", () => { document.getElementById("route-notice").hidden = true; switchView("taxonomy"); });
+    document.addEventListener("pointerdown", (e) => { if (state.swOpen && !e.target.closest(".sw-wrap")) closeSwMenu(); });
+    document.querySelectorAll(".axis-btn").forEach((b) => b.addEventListener("click", () => { state.navAxis = b.getAttribute("data-axis"); updateStepper(); }));
     const prevBtn = document.getElementById("btn-pose-prev");
     const nextBtn = document.getElementById("btn-pose-next");
     if (prevBtn) prevBtn.addEventListener("click", () => stepPose(-1));
