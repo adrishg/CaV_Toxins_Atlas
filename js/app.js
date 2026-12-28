@@ -338,11 +338,12 @@
     initGlobe();
     renderOverviewNumbers();
     syncGlobe();
+    document.querySelectorAll(".nav-tab[data-view]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-view") === state.view)); // Home starts active
     bindEvents();
     syncToolbarButtons();
     applyFiltersAndRenderTable();
 
-    // Each page has its own address (#overview, #explorer, #catalog, #pose=<id>), so Back and Forward work and a
+    // Each page has its own address (#about, #explorer, #catalog, #pose=<id>; #overview still works), so Back and Forward work and a
     // link opens the page it was copied from. The browser's own scroll restoring is turned off; the pages restore it.
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.addEventListener("hashchange", applyRouteFromHash);
@@ -365,7 +366,7 @@
 
   // ---- addresses --------------------------------------------------------
   function routeHash() {
-    if (state.view === "overview") return "#overview";
+    if (state.view === "overview") return "#about";
     if (state.view === "taxonomy") return "#catalog";
     if (state.view === "explorer") {
       return state.explorerMode === "pose" && state.routePoseId ? "#pose=" + encodeURIComponent(state.routePoseId) : "#explorer";
@@ -397,7 +398,7 @@
     if (id) {
       const same = state.view === "explorer" && state.explorerMode === "pose" && state.routePoseId === id;
       if (state.allPosesById.has(id) && !same) revealPose(id);
-    } else if (h === "#overview") switchView("overview");
+    } else if (h === "#about" || h === "#overview") switchView("overview");
     else if (h === "#catalog") switchView("taxonomy");
     else if (h === "#explorer") switchView("explorer");
     else switchView("welcome");
@@ -424,10 +425,25 @@
     }
   }
 
+  // Breadcrumb over the pose view: Explorer > channel > toxin. "Explorer" always returns to the atlas globe.
+  function setCrumbs(channelLabel, toxinLabel) {
+    const nav = document.getElementById("pose-crumbs");
+    if (!nav) return;
+    const sep = '<span class="crumb-sep" aria-hidden="true">\u203a</span>';
+    nav.innerHTML =
+      '<button type="button" class="crumb-link" id="crumb-explorer">Explorer</button>' +
+      (channelLabel ? sep + "<span>" + formatCaVHtml(escapeHtml(channelLabel)) + "</span>" : "") +
+      sep + '<span class="crumb-here" aria-current="page">' + formatCaVHtml(escapeHtml(toxinLabel)) + "</span>";
+    document.getElementById("crumb-explorer").addEventListener("click", () => {
+      state.poseOrigin = "globe";
+      setExplorerMode("globe");
+    });
+  }
+
   function updateBackButton() {
     const btn = document.getElementById("btn-back-globe");
     if (!btn) return;
-    const labels = { globe: "\u2190 Atlas view", welcome: "\u2190 Back home", overview: "\u2190 Back to Overview", taxonomy: "\u2190 Back to Catalog" };
+    const labels = { globe: "\u2190 Atlas view", welcome: "\u2190 Back home", overview: "\u2190 Back to About", taxonomy: "\u2190 Back to Catalog" };
     btn.textContent = labels[state.poseOrigin] || labels.globe;
     btn.title = state.poseOrigin === "globe" || !labels[state.poseOrigin] ? "Back to the atlas globe" : btn.textContent.replace("\u2190 ", "");
   }
@@ -973,6 +989,7 @@
       clearSpotlightBanner();
       const toxinLabel = catItem ? catItem.toxin_id + " " + catItem.toxin_name : toxinId;
       document.getElementById("vp-title").textContent = toxinLabel + " · no complex";
+      setCrumbs("", toxinLabel);
       document.getElementById("vp-subtitle").textContent = "Not converged in Stage 1";
       document.getElementById("vp-badges").innerHTML = "";
       document.getElementById("viewer-legend").innerHTML = "";
@@ -1658,6 +1675,7 @@
     document.getElementById("vp-title").innerHTML = formatCaVHtml(
       escapeHtml(pose.toxin_id + " " + pose.toxin_name + " + " + chDisp + cTag)
     );
+    setCrumbs(chDisp, pose.toxin_id + " " + pose.toxin_name);
 
     const alignNote = contactData
       ? "α1 core RMSD " + contactData.opm_align_rmsd_A + " Å (" + contactData.opm_align_inliers + " Cα) to CaV1.2 (8FD7)"

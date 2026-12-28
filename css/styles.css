@@ -3380,3 +3380,11 @@ kbd {
 .globe-stage.is-lean .globe-legend-line { display: block; }
 .skip-link { position: absolute; left: 8px; top: -48px; z-index: 100; padding: 8px 14px; font-size: 13px; color: #fff; background: var(--accent-dark); border-radius: 0 0 8px 8px; text-decoration: none; }
 .skip-link:focus { top: 0; }
+
+/* ---- Breadcrumb over the pose view ---- */
+.pose-crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 1440px; margin: 0 auto; padding: 14px 24px 0; font-size: 13px; color: var(--ink-soft, #52525b); }
+.pose-crumbs .crumb-link { appearance: none; background: none; border: 0; padding: 4px 0; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(0, 0, 0, 0.25); }
+.pose-crumbs .crumb-link:hover { text-decoration-color: var(--ink); }
+.pose-crumbs .crumb-sep { color: #a1a1aa; }
+.pose-crumbs .crumb-here { color: var(--ink); font-weight: 600; }
+@media (max-width: 640px) { .pose-crumbs { padding: 10px 16px 0; } }
