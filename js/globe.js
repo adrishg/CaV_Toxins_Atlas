@@ -34,6 +34,7 @@
     toxRibbons: null, // companion model holding the smoothed ribbons of those toxins
     toxKey: "",
     toxTimer: 0,
+    pinned: null, // the dot picked with a click in the Explorer; it stays until it is cleared
     focusToxins: false, // a channel is in focus and all of its toxins are drawn
     lean: false, // shown on the Welcome page: no side panel, no caption, a small pause button on the stage
     applyFilter: null,
@@ -185,7 +186,7 @@
     const inView = G.pts.filter(inFocus);
     G.focusToxins = G.shown.size > 0 && inView.length <= TOXIN_CAP;
     if (G.focusToxins) inView.forEach((q) => want.add(q.id));
-    const featured = G.hovered || G.tour;
+    const featured = G.hovered || G.pinned || G.tour;
     if (featured) want.add(featured.id);
     return want;
   }
@@ -317,7 +318,7 @@
   }
 
   function updateTour(now, turning) {
-    const idle = turning && G.shown.size === 0 && now - G.introStart > INTRO_MS + 700;
+    const idle = turning && !G.pinned && G.shown.size === 0 && now - G.introStart > INTRO_MS + 700;
     if (!idle) {
       if (G.tour) {
         G.tour = null;
@@ -405,7 +406,7 @@
     const order = G.pts.slice().sort((a, b) => b.sz - a.sz); // far to near
 
     const base = Math.max(3.4, Math.min(5.4, Math.min(w, h) / 150));
-    const hv = G.hovered || G.tour;
+    const hv = G.hovered || G.pinned || G.tour;
 
     if (G.focusToxins) {
       // every dot of the focused channel is tied to its toxin by a thin line in the toxin's color
@@ -516,7 +517,7 @@
   }
 
   function activePoint() {
-    return G.hovered || G.tour;
+    return G.hovered || G.pinned || G.tour;
   }
 
   // The card follows the hovered dot, or the featured one when nobody is hovering.
@@ -526,7 +527,7 @@
     G.cardFor = q;
     const tip = $("globe-tip");
     tip.classList.toggle("is-tour", !G.hovered); // the featured toxin's card does not ask for a click
-    if (!q) {
+    if (!q || (q === G.pinned && !G.hovered && !G.lean)) { // a selected toxin is described in the side panel, not over the globe
       tip.hidden = true;
       return;
     }
@@ -535,7 +536,7 @@
       '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
       '<div class="gt-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
       '<div class="gt-meta">' + ctx.escapeHtml(stageLine) + "</div>" +
-      '<div class="gt-go">Click to open in 3D</div>';
+      '<div class="gt-go">' + (G.lean ? "Click to open in 3D" : "Click to select") + "</div>";
     tip.hidden = false;
   }
 
@@ -558,6 +559,7 @@
       $("globe-stage").classList.toggle("is-over", Boolean(q));
       scheduleToxins(q ? 90 : 220);
       syncCard();
+      renderSel();
     }
     placeTip();
   }
@@ -588,19 +590,87 @@
       if (!down || down.moved) return;
       const p = local(ev);
       const q = hit(p.x, p.y);
-      if (q) ctx.openPose(q.id);
+      if (!q) return;
+      if (G.lean) ctx.openPose(q.id); // the Welcome page is a door: a click goes straight to the complex
+      else pin(q === G.pinned ? null : q); // in the Explorer a click selects; the side panel opens it
     }, opts);
     stage.addEventListener("pointercancel", () => { G.pointerDown = null; G.dragging = false; G.pointerInside = false; setHover(null); }, opts);
     // On the Welcome page the globe fills the first screen, so the wheel must keep scrolling the page rather than zoom.
     stage.addEventListener("wheel", (ev) => { if (G.lean) ev.stopPropagation(); }, { capture: true, passive: true });
     stage.addEventListener("wheel", () => { G.dirty = true; }, { passive: true });
     stage.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && G.pinned) { pin(null); return; }
       if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
         ev.preventDefault();
         spinBy(((ev.key === "ArrowLeft" ? -1 : 1) * 9 * Math.PI) / 180);
         drawOverlay(performance.now());
       }
     });
+  }
+
+  // ---- selection and the side panel ---------------------------------------
+  const stageLabel = (q) => (q.exp ? "Experimental structure \u00b7 PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5" : q.rk === 1 ? (q.s2 ? "Stage 2 \u00b7 validated" : "Stage 1 \u00b7 converged") : "Second pose (bimodal)");
+  const stageShort = (q) => (q.exp ? "PDB " + q.pdb : q.rk === 1 ? (q.s2 ? "Stage 2" : "Stage 1") : "2nd pose");
+
+  function pin(q) {
+    G.pinned = q || null;
+    G.dirty = true;
+    if (G.pinned) { G.tour = null; G.tourAt = performance.now() + 1500; }
+    scheduleToxins(0);
+    syncCard();
+    renderSel();
+    renderList();
+  }
+
+  function renderSel() {
+    const box = $("globe-sel");
+    if (!box) return;
+    const q = G.hovered || G.pinned;
+    if (!q) {
+      box.innerHTML = '<p class="gs-empty">Hover a dot to preview its toxin. Click one to select it, then open it in the 3D viewer.</p>';
+      return;
+    }
+    const pinned = q === G.pinned;
+    box.innerHTML =
+      '<div class="gs-kicker">' + (pinned ? "Selected" : "Preview") + "</div>" +
+      '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
+      '<div class="gs-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " \u00b7 " + ctx.escapeHtml(q.site) : "") + "</div>" +
+      '<div class="gs-meta">' + ctx.escapeHtml(stageLabel(q)) + "</div>" +
+      (pinned ? '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>' : "");
+    if (pinned) {
+      $("gs-open").addEventListener("click", () => ctx.openPose(q.id));
+      $("gs-clear").addEventListener("click", () => pin(null));
+    }
+  }
+
+  // With a channel picked, its toxins are listed here: hovering a row lights its dot, a click selects it.
+  function renderList() {
+    const box = $("globe-list");
+    if (!box) return;
+    if (!G.shown.size) {
+      box.classList.add("is-empty");
+      box.innerHTML = '<p class="gl-empty">Pick a channel to list its toxins here.</p>';
+      return;
+    }
+    box.classList.remove("is-empty");
+    const multi = G.shown.size > 1;
+    const items = G.pts.filter(inFocus).sort((a, b) => a.t.localeCompare(b.t) || a.ch.localeCompare(b.ch));
+    box.innerHTML = items
+      .map((q) => '<button type="button" class="gl-row" data-id="' + ctx.escapeHtml(q.id) + '" aria-pressed="' + (q === G.pinned ? "true" : "false") + '"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gl-name"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + '</span><span class="gl-meta">' + (multi ? q.ch.replace(/^Cav/, "") + " \u00b7 " : "") + stageShort(q) + "</span></button>")
+      .join("");
+    const sel = box.querySelector('[aria-pressed="true"]');
+    if (sel) sel.scrollIntoView({ block: "nearest" });
+  }
+
+  function bindList() {
+    const box = $("globe-list");
+    if (!box) return;
+    const point = (ev) => { const b = ev.target.closest && ev.target.closest(".gl-row"); return b ? G.pts.find((q) => q.id === b.getAttribute("data-id")) : null; };
+    box.addEventListener("mouseover", (ev) => { const q = point(ev); if (q) setHover(q); });
+    box.addEventListener("mouseleave", () => setHover(null));
+    box.addEventListener("focusin", (ev) => { const q = point(ev); if (q) setHover(q); });
+    box.addEventListener("focusout", () => setHover(null));
+    box.addEventListener("click", (ev) => { const q = point(ev); if (q) pin(q === G.pinned ? null : q); });
   }
 
   // ---- side panel ---------------------------------------------------------
@@ -615,8 +685,11 @@
       famBtns.forEach((btn, fam) => btn.setAttribute("aria-pressed", fam.chans.every((c) => G.shown.has(c)) ? "true" : "false"));
       all.setAttribute("aria-pressed", G.shown.size === 0 ? "true" : "false");
       if (G.hovered && !inFocus(G.hovered)) setHover(null);
+      if (G.pinned && !inFocus(G.pinned)) pin(null);
       G.dirty = true;
       scheduleToxins(0);
+      renderList();
+      renderSel();
     };
     const all = document.createElement("button");
     all.type = "button";
@@ -665,16 +738,7 @@
     });
     apply();
 
-    const spots = $("globe-spots");
-    spots.innerHTML = (ctx.atlas.spotlights || [])
-      .map((sp) => {
-        const pose = ctx.poses.get(sp.primary_pose_id);
-        const color = (pose && pose.hex_code) || "#71717a";
-        return '<button type="button" class="globe-spot" data-spot="' + ctx.escapeHtml(sp.id) + '"><span class="sw" style="background:' + color + '"></span><span>' + ctx.pillHtml(sp) + "</span></button>";
-      })
-      .join("");
-    spots.querySelectorAll("[data-spot]").forEach((b) => b.addEventListener("click", () => ctx.openSpotlight(b.getAttribute("data-spot"))));
-
+    bindList();
     $("btn-globe-spin").addEventListener("click", () => setSpin(!G.spin));
     $("globe-pause-mini").addEventListener("click", () => setSpin(!G.spin));
     G.applyFilter = apply;
@@ -682,6 +746,7 @@
     if (randomBtn) randomBtn.addEventListener("click", () => ctx.openRandom());
     $("btn-globe-reset").addEventListener("click", () => {
       G.shown.clear();
+      pin(null);
       apply();
       setHover(null);
       resetCamera();
@@ -707,6 +772,7 @@
     if (stage.parentNode !== host) host.appendChild(stage);
     stage.classList.toggle("is-lean", Boolean(lean));
     G.lean = Boolean(lean);
+    if (lean && G.pinned) pin(null); // the Welcome page has no side panel
     if (lean && G.shown.size && G.applyFilter) { G.shown.clear(); G.applyFilter(); } // the Welcome page has no channel filter
     setHover(null);
     if (G.built && G.visible) requestAnimationFrame(onResize);
@@ -741,6 +807,8 @@
     }
     if (!G.visible) return;
     if (loading) loading.hidden = true;
+    renderList();
+    renderSel();
     await new Promise((r) => requestAnimationFrame(r)); // let the stage get its size first
     onResize();
     if (!G.started) {

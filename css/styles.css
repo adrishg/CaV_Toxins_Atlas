@@ -3388,3 +3388,26 @@ kbd {
 .pose-crumbs .crumb-sep { color: #a1a1aa; }
 .pose-crumbs .crumb-here { color: var(--ink); font-weight: 600; }
 @media (max-width: 640px) { .pose-crumbs { padding: 10px 16px 0; } }
+
+/* ---- Explorer side panel: toxins of the chosen channel, and the selected toxin ---- */
+.globe-list { max-height: 232px; overflow-y: auto; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-surface); }
+.globe-list.is-empty { max-height: none; overflow: visible; border-style: dashed; }
+.gl-empty { margin: 0; padding: 12px; font-size: 12.5px; color: var(--ink-muted); line-height: 1.45; }
+.gl-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; font: inherit; font-size: 12.5px; text-align: left; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--border-light); cursor: pointer; }
+.gl-row:last-child { border-bottom: 0; }
+.gl-row:hover, .gl-row:focus-visible { background: var(--bg-hover); }
+.gl-row[aria-pressed="true"] { background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--ink); }
+.gl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-meta { flex: none; font-size: 11.5px; color: var(--ink-muted); }
+.globe-sel { min-height: 132px; padding: 12px 14px; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-surface); display: flex; flex-direction: column; gap: 4px; }
+.gs-empty { margin: 0; font-size: 12.5px; color: var(--ink-muted); line-height: 1.45; }
+.gs-kicker { font-size: 11.5px; color: var(--ink-muted); }
+.gs-name { display: flex; align-items: center; gap: 7px; font-size: 13.5px; line-height: 1.3; }
+.gs-name b { font-weight: 650; white-space: nowrap; }
+.gs-meta { font-size: 12px; color: var(--ink-muted); }
+.gs-actions { display: flex; gap: 8px; margin-top: 8px; }
+.gs-open { flex: 1; padding: 7px 10px; font: inherit; font-size: 12.5px; font-weight: 600; color: #fff; background: var(--ink); border: 1px solid var(--ink); border-radius: var(--radius-md); cursor: pointer; }
+.gs-open:hover { opacity: 0.88; }
+.gs-clear { padding: 7px 10px; font: inherit; font-size: 12.5px; color: var(--ink); background: none; border: 1px solid var(--border-strong); border-radius: var(--radius-md); cursor: pointer; }
+.gs-clear:hover { background: var(--bg-hover); }
+.globe-side .gt-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #18181b; }
