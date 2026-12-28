@@ -3446,3 +3446,29 @@ kbd {
 /* ---- Catalog empty state ---- */
 .table-empty .table-reset { margin-left: 8px; padding: 4px 10px; font: inherit; font-size: 12.5px; color: var(--ink); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); cursor: pointer; }
 .table-empty .table-reset:hover { background: var(--bg-hover); }
+
+/* ---- Home: one white card ---- */
+.welcome-card { padding: 28px 30px; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg); }
+.welcome-card .welcome-hero { grid-template-columns: minmax(280px, 370px) minmax(0, 1fr) 290px; gap: 30px; align-items: stretch; }
+.welcome-card .welcome-copy { justify-content: center; }
+.welcome-card .welcome-title { font-size: clamp(24px, 2.2vw, 33px); line-height: 1.14; }
+.welcome-card .welcome-globe { min-height: 0; }
+.welcome-card .globe-stage { height: clamp(420px, calc(100vh - 230px), 700px); border: 0; border-radius: 0; background: transparent; }
+.welcome-card .welcome-side { height: clamp(420px, calc(100vh - 230px), 700px); display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: hidden; }
+.welcome-card .globe-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+.welcome-card .globe-sel { flex: none; margin-top: auto; min-height: 150px; }
+.globe-pause-mini { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+@media (max-width: 1279px) {
+  .welcome-card .welcome-hero { grid-template-columns: minmax(0, 1fr) 290px; }
+  .welcome-card .welcome-copy { grid-column: 1 / -1; }
+  .welcome-title br { display: none; }
+}
+@media (max-width: 960px) {
+  .welcome-card { padding: 20px 16px; }
+  .welcome-card .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .welcome-card .globe-stage { height: min(calc(100vw - 32px), 520px); }
+  .welcome-card .welcome-side { height: auto; overflow: visible; }
+  .welcome-card .globe-list { max-height: 260px; }
+  .welcome-card .globe-sel { min-height: 0; margin-top: 0; }
+}
+.globe-list[hidden], .globe-sel[hidden] { display: none; }

@@ -624,17 +624,21 @@
     const box = $("globe-sel");
     if (!box) return;
     const q = G.hovered || G.pinned;
-    if (!q) {
-      box.innerHTML = '<p class="gs-empty">Hover a dot to preview its toxin. Click one to select it, then open it in the 3D viewer.</p>';
+    if (!q) { // nothing to show: no empty box
+      box.hidden = true;
+      box.innerHTML = "";
       return;
     }
+    box.hidden = false;
     const pinned = q === G.pinned;
     box.innerHTML =
       '<div class="gs-kicker">' + (pinned ? "Selected" : "Preview") + "</div>" +
       '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " \u00b7 " + ctx.escapeHtml(q.site) : "") + "</div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(stageLabel(q)) + "</div>" +
-      (pinned ? '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>' : "");
+      (pinned
+        ? '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>'
+        : '<div class="gs-actions" aria-hidden="true" style="visibility:hidden"><button type="button" class="gs-open" tabindex="-1">Open in the 3D viewer</button></div>'); // same height as when selected, so nothing moves
     if (pinned) {
       $("gs-open").addEventListener("click", () => ctx.openPose(q.id));
       $("gs-clear").addEventListener("click", () => pin(null));
@@ -645,12 +649,12 @@
   function renderList() {
     const box = $("globe-list");
     if (!box) return;
-    if (!G.shown.size) {
-      box.classList.add("is-empty");
-      box.innerHTML = '<p class="gl-empty">Pick a channel to list its toxins here.</p>';
+    if (!G.shown.size) { // the list appears once a channel is picked
+      box.hidden = true;
+      box.innerHTML = "";
       return;
     }
-    box.classList.remove("is-empty");
+    box.hidden = false;
     const multi = G.shown.size > 1;
     const items = G.pts.filter(inFocus).sort((a, b) => a.t.localeCompare(b.t) || a.ch.localeCompare(b.ch));
     box.innerHTML = items
@@ -737,30 +741,22 @@
     apply();
 
     bindList();
-    $("btn-globe-spin").addEventListener("click", () => setSpin(!G.spin));
     $("globe-pause-mini").addEventListener("click", () => setSpin(!G.spin));
+    setSpin(G.spin);
     G.applyFilter = apply;
-    const randomBtn = $("btn-globe-random");
-    if (randomBtn) randomBtn.addEventListener("click", () => ctx.openRandom());
-    $("btn-globe-reset").addEventListener("click", () => {
-      G.shown.clear();
-      pin(null);
-      apply();
-      setHover(null);
-      resetCamera();
-      G.introStart = performance.now();
-    });
-    $("globe-to-catalog").addEventListener("click", () => ctx.openCatalog());
   }
+
+  const ICON_PAUSE = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="0.8" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx="0.8" fill="currentColor"/></svg>';
+  const ICON_PLAY = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4.5 2.6v10.8a.6.6 0 0 0 .92.5l8.1-5.4a.6.6 0 0 0 0-1L5.42 2.1a.6.6 0 0 0-.92.5Z" fill="currentColor"/></svg>';
 
   function setSpin(on) {
     G.spin = on;
-    const big = $("btn-globe-spin"), mini = $("globe-pause-mini");
-    big.setAttribute("aria-pressed", on ? "true" : "false");
-    big.textContent = on ? "Pause rotation" : "Resume rotation";
+    const mini = $("globe-pause-mini");
+    if (!mini) return;
     mini.setAttribute("aria-pressed", on ? "true" : "false");
-    mini.textContent = on ? "Pause" : "Play";
+    mini.innerHTML = on ? ICON_PAUSE : ICON_PLAY;
     mini.setAttribute("aria-label", on ? "Pause the rotation" : "Resume the rotation");
+    mini.title = on ? "Pause the rotation" : "Resume the rotation";
   }
 
   // The one stage moves between the Welcome page and the Explorer; the viewer and everything loaded stay with it.

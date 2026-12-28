@@ -576,6 +576,10 @@
       else { const id = defaultPoseId(); if (id) { revealPose(id); return; } }
     } else syncGlobe();
     setPageTitle();
+    if (viewName === "overview" && !state.sliderHinted && state.playSliderHint) {
+      state.sliderHinted = true;
+      setTimeout(() => { if (state.view === "overview") state.playSliderHint(); }, 500);
+    }
     queueRoute();
   }
 
@@ -2951,20 +2955,17 @@
 
     // Hover previews a channel while none is selected; a click selects it and keeps it; a second click releases it.
     function showChannelEmpty() {
-      treeEl.querySelectorAll(".tree-leaf-node").forEach((n) => n.classList.remove("active", "is-preview"));
-      drawerEl.scrollTop = 0;
-      drawerEl.innerHTML =
-        '<div class="drawer-empty"><p class="drawer-empty-title">Pick a channel</p>' +
-        '<p>Hover a channel to preview its toxins. Click one to keep it selected.</p></div>';
+      showChannelDrawer("ALL", false); // nothing chosen: every toxin is listed
     }
 
     function showChannelDrawer(ch, locked) {
-      const poses = (state.atlas.poses || []).filter((p) => p.channel === ch);
+      const all = ch === "ALL";
+      const poses = (state.atlas.poses || []).filter((p) => all || p.channel === ch);
       const s2Count = poses.filter((p) => p.is_stage2).length;
-      const chCol = ISOFORM_DISPLAY_HEX[ch] || "#334155";
+      const chCol = all ? "#52525b" : ISOFORM_DISPLAY_HEX[ch] || "#334155";
 
       treeEl.querySelectorAll(".tree-leaf-node").forEach((n) => {
-        const on = n.getAttribute("data-tree-ch") === ch;
+        const on = !all && n.getAttribute("data-tree-ch") === ch;
         n.classList.toggle("active", on && Boolean(locked));
         n.classList.toggle("is-preview", on && !locked);
       });
@@ -2992,7 +2993,7 @@
                 '<span class="hud-dot" style="background:' +
                 escapeHtml(p.hex_code) +
                 '"></span>' +
-                escapeHtml(p.toxin_id + " " + shortToxinName(p.toxin_name) + cTag + isc) +
+                escapeHtml((all ? p.channel.replace("Cav", "") + " \u00b7 " : "") + p.toxin_id + " " + shortToxinName(p.toxin_name) + cTag + isc) +
                 "</button>"
               );
             })
@@ -3016,7 +3017,7 @@
         '<span class="badge-channel" style="background:' +
         escapeHtml(chCol) +
         '; font-size:12.5px; padding:3px 10px;">' +
-        formatCaVHtml(escapeHtml(ch.replace("Cav", "CaV"))) +
+        (all ? "All channels" : formatCaVHtml(escapeHtml(ch.replace("Cav", "CaV")))) +
         "</span>" +
         '<span class="drawer-counts">' +
         s2Count +
@@ -3577,7 +3578,7 @@
       if (!d) {
         const hint = document.createElement("p");
         hint.className = "topview-readout-hint";
-        hint.textContent = "Hover a dot to preview a toxin. Click to select it, then open it in the 3D Explorer.";
+        hint.textContent = "Select a dot to see its toxin, then open it in the 3D Explorer.";
         readout.appendChild(hint);
         return;
       }
@@ -3724,6 +3725,30 @@
     const hintEl = document.getElementById("topview-hint");
     if (hintEl) hintEl.textContent = `Drag the handle to compare with the ${expPoses.length} experimental structures.`;
     setSlider(0);
+    // A hint for new visitors: the handle sweeps toward the experimental structures twice, then rests where it was.
+    let hintRaf = 0;
+    // Someone touching the map ends the hint: on the handle they take over from where it is, elsewhere it rests.
+    const stopHint = (e) => {
+      if (!hintRaf) return;
+      cancelAnimationFrame(hintRaf);
+      hintRaf = 0;
+      if (!(e && e.target && sliderG.contains(e.target))) setSlider(0);
+    };
+    state.playSliderHint = () => {
+      if (hintRaf || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+      const t0 = performance.now(), SWEEP = 1500, SWEEPS = 2, PEAK = 0.55;
+      const tick = (now) => {
+        const k = (now - t0) / (SWEEP * SWEEPS);
+        if (k >= 1) { hintRaf = 0; setSlider(0); return; }
+        const phase = (k * SWEEPS) % 1;
+        setSlider(PEAK * 0.5 * (1 - Math.cos(phase * 2 * Math.PI))); // out and back, smoothly
+        hintRaf = requestAnimationFrame(tick);
+      };
+      hintRaf = requestAnimationFrame(tick);
+    };
+    sliderG.addEventListener("pointerdown", stopHint, true);
+    sliderG.addEventListener("keydown", stopHint, true);
+    svg.addEventListener("pointerdown", stopHint, true);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && locked) setLocked(null);
     });
