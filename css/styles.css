@@ -3453,10 +3453,14 @@ kbd {
 .welcome-card .welcome-copy { justify-content: center; }
 .welcome-card .welcome-title { font-size: clamp(24px, 2.2vw, 33px); line-height: 1.14; }
 .welcome-card .welcome-globe { min-height: 0; }
-.welcome-card .globe-stage { height: clamp(420px, calc(100vh - 230px), 700px); border: 0; border-radius: 0; background: transparent; }
-.welcome-card .welcome-side { height: clamp(420px, calc(100vh - 230px), 700px); display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: hidden; }
-.welcome-card .globe-list { flex: 1 1 auto; min-height: 0; max-height: none; }
-.welcome-card .globe-sel { flex: none; margin-top: auto; min-height: 150px; }
+.welcome-card .globe-stage { height: clamp(520px, calc(100vh - 230px), 700px); border: 0; border-radius: 0; background: transparent; }
+.welcome-card .welcome-side { height: clamp(520px, calc(100vh - 230px), 700px); display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: hidden; }
+.welcome-card .welcome-side > div:first-child { flex: none; }
+/* The list and the card each own a fixed share of the panel, whether or not they have content, so nothing moves. */
+.welcome-card .globe-list { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; }
+.welcome-card .globe-sel { flex: none; height: 176px; min-height: 176px; margin-top: 0; overflow: hidden; box-sizing: border-box; }
+.welcome-card .gs-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; align-items: normal; }
+.globe-list.is-idle, .globe-sel.is-idle { visibility: hidden; }
 .globe-pause-mini { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
 @media (max-width: 1279px) {
   .welcome-card .welcome-hero { grid-template-columns: minmax(0, 1fr) 290px; }
@@ -3468,8 +3472,9 @@ kbd {
   .welcome-card .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .welcome-card .globe-stage { height: min(calc(100vw - 32px), 520px); }
   .welcome-card .welcome-side { height: auto; overflow: visible; }
-  .welcome-card .globe-list { max-height: 260px; }
-  .welcome-card .globe-sel { min-height: 0; margin-top: 0; }
+  .welcome-card .globe-list { flex: none; max-height: 260px; }
+  .welcome-card .globe-sel { height: auto; min-height: 0; margin-top: 0; }
+  .globe-list.is-idle, .globe-sel.is-idle { display: none; }
 }
 .globe-list[hidden], .globe-sel[hidden] { display: none; }
 

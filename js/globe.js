@@ -625,11 +625,11 @@
     if (!box) return;
     const q = G.hovered || G.pinned;
     if (!q) { // nothing to show: no empty box
-      box.hidden = true;
+      box.classList.add("is-idle"); // keeps its space, so nothing around it moves
       box.innerHTML = "";
       return;
     }
-    box.hidden = false;
+    box.classList.remove("is-idle");
     const pinned = q === G.pinned;
     box.innerHTML =
       '<div class="gs-kicker">' + (pinned ? "Selected" : "Preview") + "</div>" +
@@ -650,11 +650,11 @@
     const box = $("globe-list");
     if (!box) return;
     if (!G.shown.size) { // the list appears once a channel is picked
-      box.hidden = true;
+      box.classList.add("is-idle"); // keeps its space, so nothing around it moves
       box.innerHTML = "";
       return;
     }
-    box.hidden = false;
+    box.classList.remove("is-idle");
     const multi = G.shown.size > 1;
     const items = G.pts.filter(inFocus).sort((a, b) => a.t.localeCompare(b.t) || a.ch.localeCompare(b.ch));
     box.innerHTML = items
