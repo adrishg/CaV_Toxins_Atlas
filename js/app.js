@@ -343,7 +343,6 @@
     initGlobe();
     renderOverviewNumbers();
     renderSelectivityExample();
-    renderToxinLanding();
     renderSelectivityBenchmark();
     syncGlobe();
     document.querySelectorAll(".nav-tab[data-view]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-view") === state.view)); // Home starts active
@@ -3121,86 +3120,87 @@
     body.innerHTML = grid;
   }
 
-  // About: where one toxin lands on each channel: interface scores and a top view with one dot per pose.
-  async function renderToxinLanding() {
-    const box = document.getElementById("sel-land");
+  // Toxin page: where one toxin lands on each channel. Left, the interface score (I_sc, Rosetta units) of every pose as bars
+  // that hang from zero in the channel's color, as in the lab-meeting plots; right, the poses on a map seen from above or
+  // from the side. Both views of the map have the same size, so switching does not move the page.
+  async function renderToxinLanding(toxinId, box) {
     if (!box || !state.atlas) return;
-    let tv;
-    try { const resp = await fetch("data/top_view.json"); if (!resp.ok) return; tv = await resp.json(); } catch (err) { return; }
+    let tv = state.landTv;
+    if (!tv) { try { const resp = await fetch("data/top_view.json"); if (!resp.ok) return; tv = state.landTv = await resp.json(); } catch (err) { return; } }
+    if (state.toxinPanelFor !== toxinId || !box.isConnected) return;
     const byId = new Map((state.atlas.poses || []).map((p) => [p.pose_id, p]));
     const order = (ch) => CHANNEL_ORDER.indexOf(ch);
     const chName = (c) => c.replace(/^Cav/, "CaV");
-    const byToxin = new Map();
-    tv.poses.filter((p) => !p.exp && byId.has(p.id)).forEach((p) => {
-      const full = byId.get(p.id);
-      const rec = { id: p.id, t: p.t, name: p.n, c: p.c || "#71717a", ch: p.ch, rk: p.rk, site: p.site || "", x: p.x, y: p.y, z: p.z, isc: full.med10_I_sc, s2: Boolean(p.s2) };
-      if (!byToxin.has(p.t)) byToxin.set(p.t, []);
-      byToxin.get(p.t).push(rec);
-    });
-    byToxin.forEach((list) => list.sort((a, b) => order(a.ch) - order(b.ch) || a.rk - b.rk));
-    const toxins = [...byToxin.entries()].filter(([, l]) => new Set(l.map((q) => q.ch)).size > 1).map(([t, l]) => ({ id: t, name: l[0].name, list: l })).sort((a, b) => a.id.localeCompare(b.id));
-    if (!toxins.length) return;
+    const chShort = (c) => c.replace("Cav", "");
     const isVsd = (site) => /VSD/.test(site);
-    const select = document.getElementById("sel-land-select");
-    select.innerHTML = toxins.map((x) => '<option value="' + escapeHtml(x.id) + '">' + escapeHtml(x.id + " " + shortToxinName(x.name)) + " · " + new Set(x.list.map((q) => q.ch)).size + " channels</option>").join("");
-    // the toxins whose poses fall on different sites, VSD ones first, are the ones worth looking at
-    const moved = toxins
-      .map((x) => ({ x, sites: new Set(x.list.map((q) => q.site)).size, vsd: x.list.some((q) => isVsd(q.site)) }))
-      .filter((m) => m.sites > 1 && m.vsd)
-      .sort((a, b) => b.sites - a.sites || a.x.id.localeCompare(b.x.id)).slice(0, 6);
-    const chips = document.getElementById("sel-land-chips");
-    chips.innerHTML = '<span class="sel-land-chips-lead">Sites change:</span>' + moved.map((m) => '<button type="button" class="sel-land-chip" data-t="' + escapeHtml(m.x.id) + '">' + escapeHtml(m.x.id + " " + shortToxinName(m.x.name)) + "</button>").join("");
-
+    const hasIsc = (q) => q.isc != null && !Number.isNaN(q.isc);
+    const list = tv.poses.filter((p) => !p.exp && p.t === toxinId && byId.has(p.id))
+      .map((p) => ({ id: p.id, name: p.n, c: p.c || "#71717a", ch: p.ch, rk: p.rk, site: p.site || "", x: p.x, y: p.y, z: p.z, isc: byId.get(p.id).med10_I_sc }))
+      .sort((a, b) => order(a.ch) - order(b.ch) || a.rk - b.rk);
+    if (!list.length) return;
     const NS = "http://www.w3.org/2000/svg", H = tv.half;
     const mk = (name, attrs, parent) => { const n = document.createElementNS(NS, name); Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v)); if (parent) parent.appendChild(n); return n; };
-    const chShort = (ch) => ch.replace("Cav", "");
+    const edgeOf = (ch) => tv.palette[ch] || "#71717a";
+    const perChannel = new Map(), seen = new Map();
+    list.forEach((q) => perChannel.set(q.ch, (perChannel.get(q.ch) || 0) + 1));
+    list.forEach((q) => { seen.set(q.ch, (seen.get(q.ch) || 0) + 1); q.nth = seen.get(q.ch); q.many = perChannel.get(q.ch) > 1; });
+    const name = shortToxinName(list[0].name);
 
-    let picked = null;
-    function draw(id) {
-      const x = toxins.find((q) => q.id === id) || toxins[0];
-      if (!current || current.id !== x.id) picked = null;
-      select.value = x.id;
-      chips.querySelectorAll(".sel-land-chip").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-t") === x.id ? "true" : "false"));
-      // what changed, in words
-      const bySite = new Map();
-      x.list.forEach((q) => { if (!bySite.has(q.site)) bySite.set(q.site, new Set()); bySite.get(q.site).add(q.ch); });
-      const parts = [...bySite.entries()].map(([site, chs]) => "<b>" + escapeHtml(site) + "</b> on " + formatCaVHtml([...chs].sort((a, b) => order(a) - order(b)).map(chName).join(", ")));
-      document.getElementById("sel-land-summary").innerHTML =
-        escapeHtml(shortToxinName(x.name)) + (bySite.size > 1 ? " lands on different sites: " : " lands on the same site everywhere: ") + parts.join("; ") + ".";
+    // what the poses have in common, in words
+    const bySite = new Map();
+    list.forEach((q) => { if (!bySite.has(q.site)) bySite.set(q.site, new Set()); bySite.get(q.site).add(q.ch); });
+    const chans = [...new Set(list.map((q) => q.ch))];
+    const parts = [...bySite.entries()].map(([site, chs]) => "<b>" + escapeHtml(site) + "</b> on " + formatCaVHtml([...chs].sort((a, b) => order(a) - order(b)).map(chName).join(", ")));
+    const summary = chans.length === 1
+      ? escapeHtml(name) + " has a converged pose on " + formatCaVHtml(chName(chans[0])) + " only so far: " + parts.join("; ") + "."
+      : escapeHtml(name) + (bySite.size > 1 ? " lands on different sites: " : " lands on the same site everywhere: ") + parts.join("; ") + ".";
 
-      // interface score of every pose
-      const perChannel = new Map();
-      x.list.forEach((q) => perChannel.set(q.ch, (perChannel.get(q.ch) || 0) + 1));
-      const seen = new Map();
-      x.list.forEach((q) => { seen.set(q.ch, (seen.get(q.ch) || 0) + 1); q.nth = seen.get(q.ch); q.many = perChannel.get(q.ch) > 1; });
-      const scores = x.list.map((q) => (q.isc != null && !Number.isNaN(q.isc) ? Math.abs(q.isc) : 0));
-      const top = Math.max(1, ...scores);
-      document.getElementById("sel-land-plot").innerHTML =
-        '<div class="sel-bars" role="list">' +
-        x.list.map((q) => {
-          const has = q.isc != null && !Number.isNaN(q.isc);
-          return '<div class="sel-bar-row" role="listitem" data-id="' + escapeHtml(q.id) + '" tabindex="0">' +
-            '<span class="sel-bar-name"><i class="sel-swatch" style="background:' + escapeHtml(q.c) + ";border-color:" + escapeHtml(tv.palette[q.ch] || "#71717a") + '"></i>' + formatCaVHtml(chName(q.ch)) + (q.many ? " <em>pose " + q.nth + "</em>" : "") + '</span>' +
-            '<span class="sel-bar-track">' + (has ? '<span class="sel-bar" style="width:' + (Math.abs(q.isc) / top * 100).toFixed(1) + "%;background:" + escapeHtml(tv.palette[q.ch] || "#71717a") + '"></span>' : '<span class="sel-bar-none">not docked yet</span>') + "</span>" +
-            '<span class="sel-bar-val">' + (has ? formatNum(q.isc, 1) : "") + "</span>" +
-            '<span class="sel-bar-site' + (isVsd(q.site) ? " is-vsd" : "") + '">' + escapeHtml(q.site) + "</span></div>";
-        }).join("") + "</div>" +
-        '<p class="sel-land-note">Interface score (I<sub>sc</sub>, Rosetta energy units): the more negative, the stronger the interface. It is a model score, not a measured binding energy.</p>';
+    box.innerHTML =
+      '<h4 class="tp-h">Where it lands, channel by channel</h4>' +
+      '<p class="sel-land-summary">' + summary + "</p>" +
+      '<div class="sel-land-grid"><div class="sel-land-plot" id="sel-land-plot"></div><div class="sel-land-map" id="sel-land-map"></div></div>';
+    box.hidden = false;
+    const plotEl = box.querySelector("#sel-land-plot"), mapEl = box.querySelector("#sel-land-map");
 
-      drawMap(x);
+    // interface score: bars hang from zero, in the channel's color, with the value under each bar
+    const vals = list.map((q) => (hasIsc(q) ? Math.abs(q.isc) : 0));
+    const grid = Math.max(...vals) > 60 ? 20 : 10;
+    const top = Math.max(grid * 2, Math.ceil(Math.max(...vals) / grid) * grid);
+    const W = 360, X0 = 40, X1 = 352, Y0 = 20, PH = 140, slot = (X1 - X0) / list.length, bw = Math.min(30, slot * 0.64), sc = PH / top;
+    const bars = mk("svg", { viewBox: "0 0 " + W + " 212", role: "group", "aria-label": "Interface score of each pose of " + name + ", Rosetta energy units" });
+    for (let v = 0; v <= top; v += grid) {
+      mk("line", { class: v === 0 ? "bar-zero" : "bar-grid", x1: X0, y1: Y0 + v * sc, x2: X1, y2: Y0 + v * sc }, bars);
+      mk("text", { class: "bar-tick", x: X0 - 4, y: Y0 + v * sc + 2.6, "text-anchor": "end" }, bars).textContent = v === 0 ? "0" : "\u2212" + v;
     }
+    mk("text", { class: "bar-axis", transform: "translate(8 " + (Y0 + PH / 2) + ") rotate(-90)", "text-anchor": "middle" }, bars).innerHTML = "I<tspan baseline-shift=\"sub\" font-size=\"6\">sc</tspan> (REU)";
+    list.forEach((q, i) => {
+      const cx = X0 + slot * (i + 0.5), g = mk("g", { class: "land-bar", "data-id": q.id, tabindex: 0, role: "button", "aria-pressed": "false",
+        "aria-label": chName(q.ch) + ", " + q.site + (q.many ? ", pose " + q.nth : "") + (hasIsc(q) ? ", interface score " + formatNum(q.isc, 1) : ", not docked yet") + ". Select" }, bars);
+      mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.many ? " \u00b7 pose " + q.nth : "") + (hasIsc(q) ? " \u00b7 I_sc " + formatNum(q.isc, 1) + " REU" : " \u00b7 not docked yet");
+      mk("rect", { class: "bar-hit", x: cx - slot / 2, y: 2, width: slot, height: 208 }, g);
+      if (hasIsc(q)) {
+        const h = Math.abs(q.isc) * sc;
+        mk("rect", { class: "bar-body", x: cx - bw / 2, y: Y0, width: bw, height: h, fill: edgeOf(q.ch) }, g);
+        mk("text", { class: "bar-val", x: cx, y: Y0 + h + 10, "text-anchor": "middle" }, g).textContent = formatNum(q.isc, 1);
+      } else mk("text", { class: "bar-none", x: cx, y: Y0 + 12, "text-anchor": "middle" }, g).textContent = "n/d";
+      mk("text", { class: "bar-x", x: cx, y: Y0 + PH + 24, "text-anchor": "middle" }, g).textContent = chShort(q.ch);
+      if (q.many) mk("text", { class: "bar-x2", x: cx, y: Y0 + PH + 34, "text-anchor": "middle" }, g).textContent = "pose " + q.nth;
+      if (isVsd(q.site)) mk("text", { class: "bar-x2 is-vsd", x: cx, y: Y0 + PH + (q.many ? 44 : 34), "text-anchor": "middle" }, g).textContent = "VSD";
+    });
+    plotEl.appendChild(bars);
+    const note = document.createElement("p");
+    note.className = "sel-land-note";
+    note.innerHTML = "Interface score (I<sub>sc</sub>, Rosetta energy units, median of the ten best models): the more negative, the stronger the interface. It is a model score, not a measured binding energy. n/d: not docked yet.";
+    plotEl.appendChild(note);
 
-    // The map: seen from above by default, or from the side (membrane bilayer horizontal, extracellular side up).
-    let view = "top", current = null;
-    function drawMap(x) {
-      current = x;
-      const side = view === "side";
-      const ZLO = (tv.side_range && tv.side_range.zlo) || -50, ZHI = (tv.side_range && tv.side_range.zhi) || 75;
+    // the map: from above, or from the side (membrane horizontal, extracellular side up); both are the same 192 x 192 square
+    let picked = null;
+    const ZLO = (tv.side_range && tv.side_range.zlo) || -50, ZHI = (tv.side_range && tv.side_range.zhi) || 75, CY = -(ZHI + ZLO) / 2;
+    function drawMap() {
+      const side = state.landView === "side";
       const sil = side && tv.side_silhouette ? tv.side_silhouette : tv.silhouette;
       const yOf = (q) => (side ? -q.z : q.y);
-      const svg = mk("svg", side
-        ? { viewBox: "-96 " + (-ZHI - 8) + " 192 " + (ZHI - ZLO + 16), role: "img", "aria-label": "Side view of the poses of " + shortToxinName(x.name) + " on each channel, extracellular side up" }
-        : { viewBox: "-96 -94 192 192", role: "img", "aria-label": "Top view of the poses of " + shortToxinName(x.name) + " on each channel" });
+      const svg = mk("svg", { viewBox: "-96 " + (side ? CY - 96 : -96) + " 192 192", role: "img", "aria-label": (side ? "Side view" : "Top view") + " of the poses of " + name + " on each channel" + (side ? ", extracellular side up" : "") });
       const clip = mk("clipPath", { id: "sel-land-clip" }, mk("defs", {}, svg));
       if (side) mk("rect", { x: -H, y: -ZHI, width: 2 * H, height: ZHI - ZLO }, clip); else mk("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H }, clip);
       const silG = mk("g", { class: "land-sil", "clip-path": "url(#sel-land-clip)" }, svg);
@@ -3211,98 +3211,81 @@
         mk("rect", { x: -H, y: -ZHI, width: 2 * H, height: ZHI - ZLO, fill: "none" }, axes);
         const mem = mk("g", { class: "land-membrane" }, svg);
         [15, -15].forEach((z) => { mk("line", { x1: -H, y1: -z, x2: H, y2: -z }, mem); mk("text", { x: -H + 2, y: -z - 1.8 }, mem).textContent = (z > 0 ? "+" : "\u2212") + "15 \u00c5"; });
-        mk("text", { class: "land-vsd", x: 0, y: -ZHI + 7 }, svg).textContent = "extracellular";
-        mk("text", { class: "land-vsd", x: 0, y: -ZLO - 3 }, svg).textContent = "intracellular";
+        mk("text", { class: "land-vsd", x: 0, y: -ZHI - 6 }, svg).textContent = "extracellular";
+        mk("text", { class: "land-vsd", x: 0, y: -ZLO + 12 }, svg).textContent = "intracellular";
       } else {
         mk("line", { x1: -H, y1: 0, x2: H, y2: 0 }, axes); mk("line", { x1: 0, y1: -H, x2: 0, y2: H }, axes);
         mk("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H, fill: "none" }, axes);
         (tv.vsd || []).forEach((v) => { const r = Math.hypot(v.x, v.y) || 1; mk("text", { class: "land-vsd", x: (v.x / r) * 62, y: (v.y / r) * 62 + 1.5 }, svg).textContent = "VSD " + v.n; });
       }
       const dots = mk("g", { class: "land-dots" }, svg);
-      // each label sits beside its dot; when it would land on another label it moves to the other side, then up or down
       const placed = [];
-      const labelAt = (q) => {
+      const labelAt = (q) => {   // each label sits beside its dot; if it would land on another label it moves to the other side, then up or down
         const side0 = q.x < 0 ? -1 : 1, qy = yOf(q);
-        for (const dy of [0, 5.5, -5.5, 11, -11]) {
-          for (const sd of [side0, -side0]) {
-            const x0 = sd > 0 ? q.x + 8 : q.x - 16, y0 = qy + dy - 3;
-            if (!placed.some((o) => x0 < o.x1 && x0 + 7.5 > o.x0 && y0 < o.y1 && y0 + 6 > o.y0)) { placed.push({ x0, x1: x0 + 7.5, y0, y1: y0 + 6 }); return { side: sd, dy }; }
-          }
+        for (const dy of [0, 5.5, -5.5, 11, -11]) for (const sd of [side0, -side0]) {
+          const x0 = sd > 0 ? q.x + 8 : q.x - 16, y0 = qy + dy - 3;
+          if (!placed.some((o) => x0 < o.x1 && x0 + 7.5 > o.x0 && y0 < o.y1 && y0 + 6 > o.y0)) { placed.push({ x0, x1: x0 + 7.5, y0, y1: y0 + 6 }); return { side: sd, dy }; }
         }
         return { side: side0, dy: 0 };
       };
-      x.list.forEach((q) => {
+      list.forEach((q) => {
         const g = mk("g", { class: "land-pose" + (picked === q.id ? " is-picked" : ""), transform: "translate(" + q.x + " " + yOf(q) + ")", "data-id": q.id, tabindex: 0, role: "button", "aria-pressed": picked === q.id ? "true" : "false",
           "aria-label": chName(q.ch) + ", " + q.site + (q.rk > 1 ? ", second pose" : "") + ". Select" }, dots);
-        mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.rk > 1 ? " \u00b7 second pose" : "") + (side ? " \u00b7 " + formatNum(q.z, 0) + " \u00c5 above the membrane midplane" : "") + (q.isc != null && !Number.isNaN(q.isc) ? " \u00b7 I_sc " + formatNum(q.isc, 1) : "");
+        mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.rk > 1 ? " \u00b7 second pose" : "") + (side ? " \u00b7 " + formatNum(q.z, 0) + " \u00c5 above the membrane midplane" : "") + (hasIsc(q) ? " \u00b7 I_sc " + formatNum(q.isc, 1) : "");
         if (isVsd(q.site)) mk("circle", { class: "land-ring", r: 10 }, g);
-        const edge = tv.palette[q.ch] || "#71717a";
-        // the dot is filled with the toxin's color (its ID); its border is the channel's color
-        mk("circle", { class: "land-halo", r: 6.4 }, g);
-        if (q.rk > 1) mk("polygon", { class: "land-mark", points: "0,-5.8 5.4,3.8 -5.4,3.8", fill: q.c, stroke: edge }, g);
-        else mk("circle", { class: "land-mark", r: 4.5, fill: q.c, stroke: edge }, g);
+        mk("circle", { class: "land-halo", r: 6.4 }, g);   // the dot is filled with the toxin's color (its ID); its border is the channel's color
+        if (q.rk > 1) mk("polygon", { class: "land-mark", points: "0,-5.8 5.4,3.8 -5.4,3.8", fill: q.c, stroke: edgeOf(q.ch) }, g);
+        else mk("circle", { class: "land-mark", r: 4.5, fill: q.c, stroke: edgeOf(q.ch) }, g);
         const lab = labelAt(q);
         mk("text", { class: "land-label", x: lab.side < 0 ? -9 : 9, y: 1.4 + lab.dy, "text-anchor": lab.side < 0 ? "end" : "start" }, g).textContent = chShort(q.ch);
       });
       dots.classList.toggle("has-pick", Boolean(picked));
-      const map = document.getElementById("sel-land-map");
-      map.innerHTML = '<div class="sel-view" role="group" aria-label="View of the map">' +
+      mapEl.innerHTML = '<div class="sel-view" role="group" aria-label="View of the map">' +
         '<button type="button" class="sel-view-btn" data-view="top" aria-pressed="' + (side ? "false" : "true") + '">Top view</button>' +
         '<button type="button" class="sel-view-btn" data-view="side" aria-pressed="' + (side ? "true" : "false") + '">Side view</button></div>';
-      map.appendChild(svg);
-      const used = [...new Set(x.list.map((q) => q.ch))].sort((a, b) => order(a) - order(b));
+      mapEl.appendChild(svg);
       const key = document.createElement("div");
       key.className = "sel-key";
-      key.innerHTML = '<span class="sel-key-lead">Border = channel</span>' + used.map((ch) =>
-        '<span class="sel-key-item"><i class="sel-swatch" style="background:' + escapeHtml(x.list[0].c) + ";border-color:" + escapeHtml(tv.palette[ch] || "#71717a") + '"></i>' + formatCaVHtml(chName(ch)) + "</span>").join("") +
-        '<span class="sel-key-lead">Fill = ' + escapeHtml(x.id) + " color</span>";
-      map.appendChild(key);
+      key.innerHTML = '<span class="sel-key-lead">Border = channel</span>' + chans.map((ch) =>
+        '<span class="sel-key-item"><i class="sel-swatch" style="background:' + escapeHtml(list[0].c) + ";border-color:" + escapeHtml(edgeOf(ch)) + '"></i>' + formatCaVHtml(chName(ch)) + "</span>").join("") +
+        '<span class="sel-key-lead">Fill = ' + escapeHtml(toxinId) + " color</span>";
+      mapEl.appendChild(key);
       const pick = document.createElement("p");
       pick.className = "sel-land-pick-readout";
       pick.id = "sel-land-pick";
-      map.appendChild(pick);
+      mapEl.appendChild(pick);
       const legend = document.createElement("p");
       legend.className = "sel-land-note";
-      legend.textContent = (side
-        ? "Seen from the side, extracellular side up; dashed lines mark the membrane at z = \u00b115 \u00c5. "
-        : "Seen from above, as on the map at the top of this page. ") + "\u25cf pose \u00b7 \u25b2 second pose \u00b7 dashed ring: on a voltage-sensing domain. Select a dot or a row to pick it out.";
-      map.appendChild(legend);
+      legend.textContent = (side ? "Seen from the side, extracellular side up; dashed lines mark the membrane at z = \u00b115 \u00c5. " : "Seen from above, in the same frame as the map on Home. ") +
+        "\u25cf pose \u00b7 \u25b2 second pose \u00b7 dashed ring: on a voltage-sensing domain. Select a dot or a bar to pick it out.";
+      mapEl.appendChild(legend);
       showPick();
     }
-    // A picked pose is ringed on the map and shaded in the plot; the line under the map says which it is.
+    // a picked pose is ringed on the map and shaded in the plot; the line under the map says which it is
     function showPick() {
-      const line = document.getElementById("sel-land-pick");
-      document.querySelectorAll("#sel-land-plot .sel-bar-row").forEach((r) => { r.classList.toggle("is-picked", r.getAttribute("data-id") === picked); r.setAttribute("aria-pressed", r.getAttribute("data-id") === picked ? "true" : "false"); });
-      const q = current && current.list.find((z) => z.id === picked);
+      const line = box.querySelector("#sel-land-pick");
+      box.querySelectorAll(".land-bar").forEach((r) => { const on = r.getAttribute("data-id") === picked; r.classList.toggle("is-picked", on); r.setAttribute("aria-pressed", on ? "true" : "false"); });
+      const q = list.find((z) => z.id === picked);
       if (!line) return;
-      if (!q) { line.hidden = true; line.innerHTML = ""; return; }
-      line.hidden = false;
-      line.innerHTML = "<b>" + formatCaVHtml(chName(q.ch)) + "</b> \u00b7 " + escapeHtml(q.site) + (q.rk > 1 ? " \u00b7 second pose" : "") + " \u00b7 " + formatNum(q.z, 0) + " \u00c5 above the membrane" + (q.isc != null && !Number.isNaN(q.isc) ? " \u00b7 I<sub>sc</sub> " + formatNum(q.isc, 1) : "") +
-        ' <button type="button" class="sel-land-open" data-id="' + escapeHtml(q.id) + '">Open in the 3D viewer</button>';
+      line.classList.toggle("is-empty", !q);
+      line.innerHTML = q ? "<b>" + formatCaVHtml(chName(q.ch)) + "</b> \u00b7 " + escapeHtml(q.site) + (q.rk > 1 ? " \u00b7 second pose" : "") + " \u00b7 " + formatNum(q.z, 0) + " \u00c5 above the membrane" + (hasIsc(q) ? " \u00b7 I<sub>sc</sub> " + formatNum(q.isc, 1) : "") +
+        ' <button type="button" class="sel-land-open" data-id="' + escapeHtml(q.id) + '">Open in the 3D viewer</button>' : "&nbsp;";
     }
-    function pickPose(id) {
-      picked = picked === id ? null : id;
-      if (current) drawMap(current);
-    }
-    document.getElementById("sel-land-map").addEventListener("click", (e) => {
+    const pickPose = (id) => { picked = picked === id ? null : id; drawMap(); };
+    box.addEventListener("click", (e) => {
       const open = e.target.closest && e.target.closest(".sel-land-open");
       if (open) { revealPose(open.getAttribute("data-id")); return; }
       const b = e.target.closest && e.target.closest(".sel-view-btn");
-      if (b && b.getAttribute("data-view") !== view) { view = b.getAttribute("data-view"); if (current) drawMap(current); return; }
-      const g = e.target.closest && e.target.closest(".land-pose");
+      if (b) { if (b.getAttribute("data-view") !== state.landView) { state.landView = b.getAttribute("data-view"); drawMap(); } return; }
+      const g = e.target.closest && e.target.closest(".land-pose, .land-bar");
       if (g) pickPose(g.getAttribute("data-id"));
     });
-    document.getElementById("sel-land-map").addEventListener("keydown", (e) => {
-      const g = e.target.closest && e.target.closest(".land-pose");
-      if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickPose(g.getAttribute("data-id")); setTimeout(() => { const n = document.querySelector('#sel-land-map .land-pose[data-id="' + g.getAttribute("data-id") + '"]'); if (n) n.focus(); }, 0); }
+    box.addEventListener("keydown", (e) => {
+      const g = e.target.closest && e.target.closest(".land-pose, .land-bar");
+      if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); const id = g.getAttribute("data-id"), cls = g.classList.contains("land-bar") ? ".land-bar" : ".land-pose"; pickPose(id); setTimeout(() => { const n = box.querySelector(cls + '[data-id="' + id + '"]'); if (n) n.focus(); }, 0); }
     });
-    const plot = document.getElementById("sel-land-plot");
-    plot.addEventListener("click", (e) => { const r = e.target.closest && e.target.closest(".sel-bar-row"); if (r) pickPose(r.getAttribute("data-id")); });
-    plot.addEventListener("keydown", (e) => { const r = e.target.closest && e.target.closest(".sel-bar-row"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickPose(r.getAttribute("data-id")); } });
-    select.addEventListener("change", () => draw(select.value));
-    chips.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".sel-land-chip"); if (b) draw(b.getAttribute("data-t")); });
-    box.hidden = false;
-    draw(toxins.some((q) => q.id === "T095") ? "T095" : (moved[0] ? moved[0].x.id : toxins[0].id));
+    state.landView = "top";   // every toxin page opens from above; the switch only changes this page
+    drawMap();
   }
 
   // About: how the estimate agrees with the literature. The numbers come from data/selectivity_benchmark.json.
@@ -3413,6 +3396,7 @@
         : '<p class="tp-muted">This toxin has not been modeled yet.</p>') +
       (notModeled.length ? '<p class="tp-foot">Not modeled on: ' + notModeled.map(CAV_LABEL).join(", ") + ".</p>" : "") +
       "</div></div>" +
+      '<div class="tp-block tp-landing" id="tp-landing" hidden></div>' +
       '<div class="tp-block"><h4 class="tp-h">Sequence and disulfides</h4>' +
       (tox.sequence ? '<div class="ss-arcs">' + disulfideArcsSvg(tox.sequence.length, bridges) + "</div>" + sequenceTiles(tox.sequence, bridges) : '<p class="tp-muted">No sequence recorded.</p>') +
       '<p class="tp-bridges">' + (bridges.length ? bridges.map((b, i) => '<span data-br="' + (i + 1) + '">' + (i + 1) + " · C" + b.a + "–C" + b.b + (b.similarity ? "*" : "") + "</span>").join("") : "No disulfide pattern recorded.") + "</p>" +
@@ -3442,6 +3426,7 @@
     queueRoute();
     window.scrollTo(0, 0);
     showToxinOnly(bestId, cat.hex_code);
+    renderToxinLanding(toxinId, document.getElementById("tp-landing"));
     const sel = await loadSelectivity();
     const target = document.getElementById("tp-selectivity");
     if (target && state.toxinPanelFor === toxinId) target.innerHTML = selectivityHtml(sel, toxinId, poses);

@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229zn" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229zs" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -247,20 +247,6 @@
         <p class="sel-caption">Each square is one channel. Darker means the contact residues are better conserved there; the outlined square is the channel the pose was modeled on. The last row gives the activity reported in the literature, where it is curated.</p>
       </div>
 
-      <div class="sel-land" id="sel-land" hidden>
-        <h4 class="sel-example-title">Where one toxin lands, channel by channel</h4>
-        <p class="sel-land-sub">Pick a toxin with poses on more than one channel. The plot gives the interface score of each pose; the map shows where the toxin sits, seen from above by default, in the same frame as the map at the top of this page. Switch to the side view to compare heights above the membrane. A dashed ring marks a pose on a voltage-sensing domain (VSD).</p>
-        <div class="sel-land-pick">
-          <label class="sel-land-label">Toxin <select id="sel-land-select"></select></label>
-          <span class="sel-land-chips" id="sel-land-chips" aria-label="Toxins whose poses fall on different sites"></span>
-        </div>
-        <p class="sel-land-summary" id="sel-land-summary" aria-live="polite"></p>
-        <div class="sel-land-grid">
-          <div class="sel-land-plot" id="sel-land-plot"></div>
-          <div class="sel-land-map" id="sel-land-map"></div>
-        </div>
-      </div>
-
       <div class="sel-bench" id="sel-bench" hidden>
         <h4 class="sel-example-title">Checked against the literature <span class="tp-tag">preliminary</span></h4>
         <div class="sel-bench-grid" id="sel-bench-body"></div>
@@ -274,7 +260,7 @@
       <p class="tp-links">
         <a href="https://github.com/adrishg/CaV_toxins/blob/main/notebooks/08_cross_channel_selectivity_dashboard.ipynb" target="_blank" rel="noopener">Cross-channel selectivity notebook (draft)</a>
         &middot; <a href="https://github.com/adrishg/CaV_toxins/blob/main/notebooks/09_same_toxin_across_channels.ipynb" target="_blank" rel="noopener">Same toxin across channels notebook</a>
-        &middot; Each toxin's own page in the Explorer has the full table.
+        &middot; Each toxin's own page in the Explorer has the full table, the interface score of every pose and a top and side view of where it lands.
       </p>
     </section>
 
@@ -654,6 +640,6 @@
 
   <script src="js/soft_look.js?v=20261228g"></script>
   <script src="js/globe.js?v=20261229p"></script>
-  <script src="js/app.js?v=20261229zp"></script>
+  <script src="js/app.js?v=20261229zt"></script>
 </body>
 </html>

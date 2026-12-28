@@ -3726,31 +3726,11 @@ html { scroll-padding-top: 72px; }
 @media (max-width: 900px) { .sel-bench-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* About: where one toxin lands on each channel */
-.sel-land { margin: 14px 0 6px; padding: 14px 16px 16px; border: 1px solid var(--border-light); border-radius: var(--radius-md); }
-.sel-land[hidden] { display: none; }
-.sel-land-sub { margin: 0 0 12px; max-width: 80ch; font-size: 13px; line-height: 1.55; color: var(--ink-secondary); }
-.sel-land-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.sel-land-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
-.sel-land-label select { max-width: 320px; padding: 5px 8px; font: inherit; font-size: 13px; font-weight: 400; color: var(--ink); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
-.sel-land-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sel-land-chips-lead { font-size: 12px; color: var(--ink-muted); }
-.sel-land-chip { padding: 3px 10px; font: inherit; font-size: 12px; color: var(--ink); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
-.sel-land-chip:hover { background: var(--bg-hover); }
-.sel-land-chip[aria-pressed="true"] { color: #fff; background: var(--ink); border-color: var(--ink); }
 .sel-land-summary { margin: 12px 0 10px; font-size: 13.5px; line-height: 1.55; color: var(--ink); }
 .sel-land-summary b { font-weight: 600; }
-.sel-land-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 24px; align-items: start; }
-.sel-bar-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 44px 104px; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border-light); font-size: 12.5px; }
-.sel-bar-name { color: var(--ink); white-space: nowrap; }
-.sel-bar-name em { font-style: normal; font-size: 11px; color: var(--ink-muted); }
-.sel-bar-track { position: relative; height: 12px; background: var(--bg-hover); border-radius: 3px; }
-.sel-bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; border: 1px solid rgba(24, 24, 27, 0.55); box-sizing: border-box; }
-.sel-bar-none { position: absolute; left: 6px; top: -2px; font-size: 11px; color: var(--ink-muted); }
-.sel-bar-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
-.sel-bar-site { font-size: 12px; color: var(--ink-secondary); white-space: nowrap; }
-.sel-bar-site.is-vsd { font-weight: 600; color: var(--ink); }
+.sel-land-grid { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 380px); justify-content: start; gap: 24px 56px; align-items: start; }
 .sel-land-note { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-muted); }
-.sel-land-map svg { display: block; width: 100%; max-width: 380px; height: auto; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: #fff; }
+.sel-land-map svg { display: block; width: 100%; max-width: 380px; aspect-ratio: 1 / 1; height: auto; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: #fff; }
 .land-contour { fill: none; stroke: rgba(24, 24, 27, 0.35); stroke-width: 0.3; }
 .land-axes line, .land-axes rect { stroke: #18181b; stroke-width: 0.35; fill: none; }
 .land-vsd { font-size: 4.6px; font-weight: 600; text-anchor: middle; fill: var(--ink-muted); letter-spacing: 0.02em; }
@@ -3759,11 +3739,6 @@ html { scroll-padding-top: 72px; }
 .land-ring { fill: none; stroke: #18181b; stroke-width: 0.7; stroke-dasharray: 1.6 1.4; }
 .land-label { font-size: 5px; font-weight: 700; fill: #18181b; paint-order: stroke; stroke: #fff; stroke-width: 1.4px; stroke-linejoin: round; }
 @media (max-width: 900px) { .sel-land-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 520px) { .sel-bar-row { grid-template-columns: 80px minmax(0, 1fr) 40px; } .sel-bar-site { grid-column: 1 / -1; padding-bottom: 2px; } }
-@media (max-width: 640px) {
-  .sel-land-label { display: flex; width: 100%; }
-  .sel-land-label select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
-}
 .sel-view { display: inline-flex; margin-bottom: 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
 .sel-view-btn { padding: 4px 12px; font: inherit; font-size: 12.5px; color: var(--ink); background: var(--bg-surface); border: 0; cursor: pointer; }
 .sel-view-btn + .sel-view-btn { border-left: 1px solid var(--border-strong); }
@@ -3782,12 +3757,27 @@ html { scroll-padding-top: 72px; }
 .sel-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; font-size: 12px; color: var(--ink-secondary); }
 .sel-key-lead { color: var(--ink-muted); }
 .sel-key-item { display: inline-flex; align-items: center; color: var(--ink); }
-.sel-land-pick-readout { margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--ink); }
-.sel-land-pick-readout[hidden] { display: none; }
+.sel-land-pick-readout { min-height: 3.2em; margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--ink); }
+.sel-land-pick-readout.is-empty { visibility: hidden; }
 .sel-land-open { margin-left: 6px; padding: 3px 10px; font: inherit; font-size: 12px; color: #fff; background: var(--ink); border: 1px solid var(--ink); border-radius: var(--radius-md); cursor: pointer; }
 .sel-land-open:hover { opacity: 0.88; }
-.sel-bar-row { cursor: pointer; }
-.sel-bar-row:hover, .sel-bar-row:focus-visible { background: var(--bg-hover); outline: none; }
-.sel-bar-row.is-picked { background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--ink); }
-.sel-bar-name { display: inline-flex; align-items: center; }
-.sel-bar-name em { margin-left: 6px; }
+
+/* Toxin page: where it lands. The bars hang from zero in the channel's color; both views of the map are the same square. */
+.tp-landing .sel-land-summary { margin: 4px 0 12px; }
+.sel-land-plot svg { display: block; width: 100%; height: auto; }
+.sel-land-map .sel-land-note { min-height: 4.5em; }
+.bar-grid { stroke: var(--border-light); stroke-width: 0.6; }
+.bar-zero { stroke: #18181b; stroke-width: 0.9; }
+.bar-tick { font-size: 7.5px; fill: var(--ink-muted); }
+.bar-axis { font-size: 7.5px; fill: var(--ink-muted); }
+.bar-body { stroke: rgba(24, 24, 27, 0.7); stroke-width: 0.8; }
+.bar-val { font-size: 8.5px; font-weight: 700; fill: var(--ink); }
+.bar-none { font-size: 8px; fill: var(--ink-muted); }
+.bar-x { font-size: 9px; font-weight: 700; fill: var(--ink); }
+.bar-x2 { font-size: 7px; fill: var(--ink-muted); }
+.bar-x2.is-vsd { font-weight: 700; fill: var(--ink); }
+.bar-hit { fill: transparent; }
+.land-bar { cursor: pointer; outline: none; }
+.land-bar:hover .bar-hit, .land-bar:focus-visible .bar-hit { fill: rgba(24, 24, 27, 0.05); }
+.land-bar.is-picked .bar-hit { fill: rgba(24, 24, 27, 0.09); }
+.land-bar.is-picked .bar-body { stroke: #18181b; stroke-width: 1.6; }
