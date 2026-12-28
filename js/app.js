@@ -165,7 +165,8 @@
       .replace(/\bDelta I_sc\b/g, "ΔI_sc")
       .replace(/\balpha2delta\b/gi, "α₂δ")
       .replace(/\balpha1\b/gi, "α₁");
-    return s.charAt(0).toUpperCase() + s.slice(1);
+    const first = s.charAt(0);
+    return (/[a-z]/.test(first) ? first.toUpperCase() : first) + s.slice(1); // a Greek letter (omega-conotoxin) keeps its case
   }
 
   function heteroatomColorFunc(carbonHex) {
@@ -732,6 +733,20 @@
     queueRoute();
   }
 
+  // A story's title starts with its toxin id ("T001 Calciseptine on ..."). The id goes beside the color dot and the title
+  // leads with the toxin's name, since few people know which toxin T001 is. Systematic names that lead a title
+  // (omega-theraphotoxin-Hh2a) come after the common name in parentheses.
+  function storyParts(sp) {
+    const raw = String(sp.title || sp.pill || sp.id || "");
+    const m = /^(T\d{3})\s+(.*)$/.exec(raw);
+    const id = m ? m[1] : "";
+    let title = m ? m[2] : raw;
+    const sys = /^([^()]*(?:theraphotoxin|TRTX)[^()]*?)\s\(([^)]+)\)(.*)$/i.exec(title);
+    if (sys) title = sys[2] + " (" + sys[1].trim() + ")" + sys[3];
+    title = title.replace(/Experimental Cryo-EM \(PDB (\w+)\)/, "the experimental cryo-EM structure (PDB $1)");
+    return { id, title };
+  }
+
   function renderOverviewSpotlights() {
     const grid = document.getElementById("welcome-stories-grid");
     if (!grid || !state.atlas) return;
@@ -741,6 +756,7 @@
         const accent = (p && p.hex_code) || "#721f81";
         const chColor = (p && ISOFORM_DISPLAY_HEX[p.channel]) || "#3f3f46";
         const chLabel = p ? p.channel.replace("Cav", "CaV") : "";
+        const parts = storyParts(sp);
         return (
           '<button type="button" class="overview-spot-card" data-ov-spotlight="' +
           escapeHtml(sp.id) +
@@ -751,8 +767,9 @@
           '<span class="ov-spot-dot" style="background:' +
           escapeHtml(accent) +
           '"></span>' +
+          (parts.id ? '<span class="ov-spot-id">' + escapeHtml(parts.id) + "</span>" : "") +
           (chLabel
-            ? '<span class="badge-channel" style="background:' +
+            ? '<span class="badge-channel" style="margin-left:auto; background:' +
               escapeHtml(chColor) +
               '; font-size:10px; padding:1px 7px;">' +
               formatCaVHtml(escapeHtml(chLabel)) +
@@ -760,7 +777,7 @@
             : "") +
           "</div>" +
           '<div class="ov-spot-title">' +
-          formatCaVHtml(escapeHtml(formatNarrative(sp.title || sp.pill || sp.id))) +
+          formatCaVHtml(escapeHtml(formatNarrative(parts.title))) +
           "</div>" +
           '<div class="ov-spot-desc">' +
           formatCaVHtml(escapeHtml(formatNarrative(sp.narrative || ""))) +
@@ -824,7 +841,8 @@
     });
 
     const banner = document.getElementById("story-banner");
-    document.getElementById("story-title").innerHTML = formatCaVHtml(escapeHtml(formatNarrative(sp.title)));
+    const storyTitle = storyParts(sp);
+    document.getElementById("story-title").innerHTML = (storyTitle.id ? '<span class="story-id">' + escapeHtml(storyTitle.id) + "</span> " : "") + formatCaVHtml(escapeHtml(formatNarrative(storyTitle.title)));
     document.getElementById("story-text").innerHTML = formatCaVHtml(escapeHtml(formatNarrative(sp.narrative)));
     banner.classList.add("visible");
     const againBtn = document.getElementById("btn-random-again");
@@ -1165,7 +1183,7 @@
     state.randomRecent.push(pick.toxin_id);
     if (state.randomRecent.length > 12) state.randomRecent.shift();
     await revealPose(pick.pose_id);
-    document.getElementById("story-title").textContent = "Random pick: " + pick.toxin_id + " " + (pick.toxin_name || "");
+    document.getElementById("story-title").textContent = "Random pick: " + (shortToxinName(pick.toxin_name) || pick.toxin_id) + " (" + pick.toxin_id + ")";
     document.getElementById("story-text").textContent = "A converged pose chosen at random. Pick another one, or go back to choose for yourself.";
     document.getElementById("story-banner").classList.add("visible");
     const again = document.getElementById("btn-random-again");
