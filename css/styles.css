@@ -3516,3 +3516,22 @@ kbd {
   .sw-menu { position: fixed; left: 12px; right: 12px; top: 150px; width: auto; max-width: none; }
   .sw-list { max-height: min(50vh, 360px); }
 }
+
+/* ---- Explorer menus keep one width, so the rest of the row never shifts ---- */
+.sw-btn[data-sw="toxin"] { width: 270px; max-width: 100%; }
+.sw-btn[data-sw="channel"] { width: 104px; }
+.sw-btn[data-sw="pose"] { width: 118px; }
+.sw-btn .sw-name { flex: 1 1 auto; text-align: left; }
+.sw-btn .sw-caret { margin-left: auto; }
+@media (max-width: 760px) {
+  .sw-wrap:first-child { flex: 1 1 100%; }
+  .sw-wrap:first-child .sw-btn { width: 100%; }
+}
+
+/* ---- About map: the symbols sit under the title; the readout is empty by default and keeps its space ---- */
+.tv-legend { position: absolute; top: 24px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--ink-muted); pointer-events: none; white-space: nowrap; }
+.tv-tag { top: 46px; }
+@media (max-width: 760px) { .tv-legend { top: 17px; font-size: 10px; } .tv-tag { top: 38px; } }
+.hero-map .topview-stage > svg { height: calc(100% - 26px); margin-top: 26px; }
+.topview-readout:empty { border-color: transparent; background: transparent; }
+@media (max-width: 760px) { .hero-map .topview-stage > svg { height: calc(100% - 22px); margin-top: 22px; } }

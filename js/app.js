@@ -650,9 +650,10 @@
   function updateBackButton() {
     const btn = document.getElementById("btn-back-globe");
     if (!btn) return;
-    const labels = { welcome: "\u2190 Back home", overview: "\u2190 Back to About", taxonomy: "\u2190 Back to Catalog" };
-    btn.textContent = labels[state.poseOrigin] || labels.welcome;
-    btn.title = btn.textContent.replace("\u2190 ", "");
+    const where = { welcome: "Back to Home", overview: "Back to About", taxonomy: "Back to the Catalog" };
+    btn.textContent = "\u2190 Back";
+    btn.title = where[state.poseOrigin] || where.welcome;
+    btn.setAttribute("aria-label", btn.title);
   }
 
   // The globe turns and draws only while it is on screen.
@@ -719,9 +720,9 @@
       else { const id = defaultPoseId(); if (id) { revealPose(id); return; } }
     } else syncGlobe();
     setPageTitle();
-    if (viewName === "overview" && !state.sliderHinted && state.playSliderHint) {
-      state.sliderHinted = true;
-      setTimeout(() => { if (state.view === "overview") state.playSliderHint(); }, 500);
+    // Every time About is entered, until the slider has been used, it sweeps toward the experimental structures.
+    if (viewName === "overview" && from !== "overview" && state.playSliderHint && !state.sliderTouched) {
+      setTimeout(() => { if (state.view === "overview") state.playSliderHint(); }, 600);
     }
     queueRoute();
   }
@@ -3719,13 +3720,7 @@
       const d = hovered || locked;
       readout.innerHTML = "";
       readout.classList.toggle("is-selected", Boolean(locked && d === locked));
-      if (!d) {
-        const hint = document.createElement("p");
-        hint.className = "topview-readout-hint";
-        hint.textContent = "Select a dot to see its toxin, then open it in the 3D Explorer.";
-        readout.appendChild(hint);
-        return;
-      }
+      if (!d) return; // empty by default; its space is reserved by the CSS
       const p = d.p;
       const name = document.createElement("p");
       name.className = "topview-readout-name";
@@ -3865,7 +3860,10 @@
     const title = document.createElement("span");
     title.className = "tv-title";
     title.textContent = "CaV–toxin complexes · Top view";
-    stage.append(title, tagL, tagR);
+    const symbols = document.createElement("span");
+    symbols.className = "tv-legend";
+    symbols.textContent = "\u25cf pose  \u00b7  \u25b2 second pose  \u00b7  \u25a0 experimental structure";
+    stage.append(title, symbols, tagL, tagR);
     const hintEl = document.getElementById("topview-hint");
     if (hintEl) hintEl.textContent = `Drag the handle to compare with the ${expPoses.length} experimental structures.`;
     setSlider(0);
@@ -3873,6 +3871,7 @@
     let hintRaf = 0;
     // Someone touching the map ends the hint: on the handle they take over from where it is, elsewhere it rests.
     const stopHint = (e) => {
+      if (e && e.target && sliderG.contains(e.target)) state.sliderTouched = true; // they know it moves: stop offering the hint
       if (!hintRaf) return;
       cancelAnimationFrame(hintRaf);
       hintRaf = 0;
@@ -3880,16 +3879,25 @@
     };
     state.playSliderHint = () => {
       if (hintRaf || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
-      const t0 = performance.now(), SWEEP = 1500, SWEEPS = 2, PEAK = 0.55;
+      // Two sweeps toward the experimental structures: the first almost all the way, the second slower so it can be followed.
+      const SWEEPS = [{ dur: 2600, peak: 0.97, hold: 500 }, { dur: 3800, peak: 0.97, hold: 700 }];
+      const total = SWEEPS.reduce((n, w) => n + w.dur, 0);
+      const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      const t0 = performance.now();
       const tick = (now) => {
-        const k = (now - t0) / (SWEEP * SWEEPS);
-        if (k >= 1) { hintRaf = 0; setSlider(0); return; }
-        const phase = (k * SWEEPS) % 1;
-        setSlider(PEAK * 0.5 * (1 - Math.cos(phase * 2 * Math.PI))); // out and back, smoothly
+        let t = now - t0;
+        if (t >= total) { hintRaf = 0; setSlider(0); return; }
+        let w = SWEEPS[0];
+        if (t >= SWEEPS[0].dur) { t -= SWEEPS[0].dur; w = SWEEPS[1]; }
+        const leg = (w.dur - w.hold) / 2; // time out, and the same time back
+        const v = t < leg ? ease(t / leg) : t < leg + w.hold ? 1 : 1 - ease((t - leg - w.hold) / leg);
+        setSlider(w.peak * v);
         hintRaf = requestAnimationFrame(tick);
       };
       hintRaf = requestAnimationFrame(tick);
     };
+    // The hint also plays when About is the page the site opened on, once this map exists.
+    if (state.view === "overview" && !state.sliderTouched) setTimeout(() => { if (state.view === "overview") state.playSliderHint(); }, 800);
     sliderG.addEventListener("pointerdown", stopHint, true);
     sliderG.addEventListener("keydown", stopHint, true);
     svg.addEventListener("pointerdown", stopHint, true);
