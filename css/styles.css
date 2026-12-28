@@ -3196,7 +3196,7 @@ kbd {
 .lit-none { color: var(--border-strong); }
 
 @media (max-width: 860px) {
-  .tp-grid { grid-template-columns: 1fr; }
+  .tp-grid { grid-template-columns: minmax(0, 1fr); }
   .tp-head { flex-direction: column; }
   .tp-table { display: block; overflow-x: auto; }
 }
@@ -3616,3 +3616,42 @@ html { scroll-padding-top: 72px; }
 .globe-sel .gs-title { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .globe-sel .gs-meta { line-height: 1.45; }
 .globe-sel:not(.is-idle) { border-color: var(--accent-dark); }
+
+/* Explorer: Complexes | Toxin switch, and the toxin page inside the Explorer */
+.ex-mode { display: inline-flex; flex: none; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
+.ex-mode-btn { padding: 5px 12px; font: inherit; font-size: 13px; color: var(--ink); background: var(--bg-surface); border: 0; cursor: pointer; }
+.ex-mode-btn + .ex-mode-btn { border-left: 1px solid var(--border-strong); }
+.ex-mode-btn[aria-pressed="true"] { color: #fff; background: var(--ink); }
+.ex-mode-btn[disabled] { opacity: 0.45; cursor: default; }
+#explorer-toxin { max-width: var(--page-w); margin: 0 auto; padding: 0 var(--page-pad) 40px; }
+#explorer-toxin[hidden] { display: none; }
+#explorer-toxin .toxin-panel { margin: 14px 0 0; }
+.tp-col { min-width: 0; }
+.tp-viewer { overflow: hidden; }
+.tp-viewer canvas { max-width: 100%; }
+
+/* Toxin page on phones: each complex is a short stacked block, so nothing is cut off and "Open in 3D" stays visible */
+@media (max-width: 640px) {
+  .tp-table, .tp-table tbody, .tp-table tr, .tp-table td { display: block; width: auto; }
+  .tp-table { overflow: visible; }
+  .tp-table thead { display: none; }
+  .tp-table tr { padding: 10px 0; border-bottom: 1px solid var(--border-light); }
+  .tp-table td { padding: 1px 0; border: 0; }
+  .tp-table td.tp-ch { font-weight: 600; }
+  .tp-table td[data-l]::before { content: attr(data-l) ": "; color: var(--ink-muted); }
+  .tp-table td:empty { display: none; }
+  .tp-table td .tp-open { margin-top: 6px; }
+}
+/* The comparison matrix scrolls sideways; a soft shadow shows which side has more */
+.sel-wrap {
+  background:
+    linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)),
+    linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)) 100% 0,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0)),
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0)) 100% 0;
+  background-repeat: no-repeat;
+  background-size: 36px 100%, 36px 100%, 12px 100%, 12px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
+.vp-toxin-link { display: block; margin: 2px 0 0; padding: 0; font: inherit; font-size: 12.5px; color: var(--ink-secondary); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.vp-toxin-link:hover { color: var(--ink); }

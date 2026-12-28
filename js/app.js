@@ -50,7 +50,6 @@
     routeQueued: false,
     view: "welcome", // the page on screen: welcome, overview, explorer or taxonomy (the Catalog)
     explorerMode: "pose", // the Explorer is always the pose viewer; the globe lives on Home
-    navAxis: "toxin", // what Previous and Next step along: "toxin" or "channel"
     explorerReady: false, // true once a pose has been opened, so the tab can return to it
     viewScroll: {},
     randomRecent: [],
@@ -371,11 +370,17 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
 
+  function readToxinFromHash() {
+    const m = /[#&]toxin=([^&]+)/.exec(location.hash);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
   // ---- addresses --------------------------------------------------------
   function routeHash() {
     if (state.view === "overview") return "#about";
     if (state.view === "taxonomy") return "#catalog";
     if (state.view === "explorer") {
+      if (state.exKind === "toxin" && state.exToxinId) return "#toxin=" + encodeURIComponent(state.exToxinId);
       return state.explorerMode === "pose" && state.routePoseId ? "#pose=" + encodeURIComponent(state.routePoseId) : "#explorer";
     }
     return "";
@@ -399,10 +404,14 @@
   function applyRouteFromHash() {
     const h = location.hash;
     const id = readPoseFromHash();
+    const toxinId = readToxinFromHash();
     state.applyingRoute = true;
     clearTimeout(state.routeTimer);
     state.routeTimer = setTimeout(() => { state.applyingRoute = false; }, 120);
-    if (id) {
+    if (toxinId) {
+      if ((state.atlas.catalog || []).some((c) => c.toxin_id === toxinId)) { if (!(state.view === "explorer" && state.exKind === "toxin" && state.exToxinId === toxinId)) openToxinPanel(toxinId); }
+      else { switchView("welcome"); showRouteNotice(toxinId, "toxin"); }
+    } else if (id) {
       const same = state.view === "explorer" && state.explorerMode === "pose" && state.routePoseId === id;
       if (state.allPosesById.has(id)) { if (!same) revealPose(id); }
       else { switchView("welcome"); showRouteNotice(id); }
@@ -419,8 +428,8 @@
   function setExplorerMode() {
     state.explorerMode = "pose";
     state.explorerReady = true;
-    const p = document.getElementById("explorer-pose");
-    if (p) p.hidden = false;
+    state.exKind = "complex";
+    applyExplorerKind();
     syncGlobe();
     queueRoute();
     if (state.viewer) {
@@ -518,10 +527,20 @@
     if (state.swOpen && state.swOpen.kind === kind) { closeSwMenu(); return; }
     closeSwMenu();
     const pose = state.swPose;
-    if (!pose) return;
+    const inToxin = state.exKind === "toxin";
+    if (!pose && !inToxin) return;
     const sw = swData();
     let head = "", items = [], search = false;
-    if (kind === "toxin") {
+    if (kind === "toxin" && inToxin) {
+      search = true;
+      items = toxinMenuItems().map((t) => ({
+        key: t.id,
+        html: '<span class="sw-dot" style="background:' + escapeHtml(t.color || "#71717a") + '"></span><b>' + escapeHtml(t.id) + '</b> <span class="sw-name">' + escapeHtml(shortToxinName(t.name)) + "</span>",
+        note: t.channels ? t.channels + (t.channels === 1 ? " channel" : " channels") : "not modeled",
+        selected: t.id === state.exToxinId,
+        text: (t.id + " " + t.name).toLowerCase().replace(/[^a-z0-9]+/g, " "),
+      }));
+    } else if (kind === "toxin") {
       search = true;
       items = sw.toxins.map((t) => ({
         key: t.id,
@@ -564,10 +583,11 @@
       const it = items[i];
       if (!it || it.disabled) return;
       closeSwMenu();
+      if (inToxin) { if (it.key !== state.exToxinId) openToxinPanel(it.key); else btn.focus(); return; }
       const cur = state.swPose;
       let target = null;
-      if (kind === "toxin") { state.navAxis = "toxin"; target = swBestPose(it.key, cur.channel); }
-      else if (kind === "channel") { state.navAxis = "channel"; target = (sw.byTC.get(cur.toxin_id + "|" + it.key) || [])[0]; }
+      if (kind === "toxin") target = swBestPose(it.key, cur.channel);
+      else if (kind === "channel") target = (sw.byTC.get(cur.toxin_id + "|" + it.key) || [])[0];
       else target = state.allPosesById.get(it.key);
       if (target && target.pose_id !== cur.pose_id) revealPose(target.pose_id);
       else btn.focus();
@@ -601,33 +621,93 @@
     if (cur) cur.scrollIntoView({ block: "nearest" });
   }
 
-  // What Previous and Next walk through: the toxins that have a complex on this channel, or the channels this toxin has.
+  // Every toxin of the catalog, for the Toxin page's menu and for Previous and Next there.
+  function toxinMenuItems() {
+    if (state._toxMenu) return state._toxMenu;
+    const sw = swData();
+    state._toxMenu = (state.atlas.catalog || [])
+      .map((c) => ({ id: c.toxin_id, name: c.toxin_name || c.toxin_id, color: c.hex_code, channels: new Set((sw.byToxin.get(c.toxin_id) || []).map((q) => q.channel)).size }))
+      .sort((x, y) => x.id.localeCompare(y.id));
+    return state._toxMenu;
+  }
+
+  // What Previous and Next walk through: every modeled complex in the order toxin, then channel; on the Toxin page, every toxin.
   function stepList() {
+    if (state.exKind === "toxin") {
+      const keys = toxinMenuItems().map((t) => t.id);
+      return { keys, i: keys.indexOf(state.exToxinId), n: keys.length, word: "Toxin" };
+    }
     const pose = state.swPose;
     if (!pose) return null;
     const sw = swData();
-    if (state.navAxis === "channel") {
-      const keys = CH_ORDER.filter((ch) => sw.byTC.has(pose.toxin_id + "|" + ch));
-      return { keys, i: keys.indexOf(pose.channel), n: keys.length, toPose: (ch) => sw.byTC.get(pose.toxin_id + "|" + ch)[0], where: "for " + pose.toxin_id };
+    if (!state._stepKeys) {
+      state._stepKeys = [];
+      [...sw.byToxin.keys()].sort().forEach((t) => {
+        sw.byToxin.get(t).filter((q) => !q.is_exp).sort((a, b) => CH_ORDER.indexOf(a.channel) - CH_ORDER.indexOf(b.channel) || sw.rankOf(a) - sw.rankOf(b)).forEach((q) => state._stepKeys.push(q.pose_id));
+      });
     }
-    const keys = [...(sw.byChannel.get(pose.channel) || [])].sort();
-    return { keys, i: keys.indexOf(pose.toxin_id), n: keys.length, toPose: (t) => sw.byTC.get(t + "|" + pose.channel)[0], where: "on " + chLabel(pose.channel) };
+    if (pose.is_exp) {
+      // not one of the numbered complexes: Prev and Next move on from the modeled poses of the same toxin and channel
+      const same = state._stepKeys.filter((k) => { const q = state.allPosesById.get(k); return q.toxin_id === pose.toxin_id && q.channel === pose.channel; });
+      return { keys: state._stepKeys, i: same.length ? state._stepKeys.indexOf(same[same.length - 1]) : -1, n: state._stepKeys.length, word: "Complex", exp: true };
+    }
+    return { keys: state._stepKeys, i: state._stepKeys.indexOf(pose.pose_id), n: state._stepKeys.length, word: "Complex" };
   }
 
   function updateStepper() {
     const label = document.getElementById("pose-step-label");
     if (!label) return;
-    document.querySelectorAll(".axis-btn").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-axis") === state.navAxis ? "true" : "false"));
     const s = stepList();
-    label.innerHTML = s && s.i >= 0 ? formatCaVHtml(escapeHtml((state.navAxis === "channel" ? "Channel " : "Toxin ") + (s.i + 1) + " of " + s.n + " " + s.where)) : "";
-    label.title = s && s.i >= 0 ? (state.navAxis === "channel" ? "Channels " : "Toxins ") + s.where : "";
+    label.textContent = s && s.exp ? "Experimental structure" : s && s.i >= 0 ? s.word + " " + (s.i + 1) + " of " + s.n : "";
+    label.title = s && s.i >= 0 ? (s.word === "Toxin" ? "Toxins of the catalog, in order" : "Modeled complexes, by toxin and then by channel") : "";
     ["btn-pose-prev", "btn-pose-next"].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = !s || s.n < 2; });
   }
 
   function stepPose(delta) {
     const s = stepList();
-    if (!s || s.n < 2 || s.i < 0) return;
-    const target = s.toPose(s.keys[(s.i + delta + s.n) % s.n]);
+    if (!s || s.n < 2) return;
+    const from = s.i >= 0 ? s.i : 0;
+    const key = s.keys[(from + delta + s.n) % s.n];
+    if (state.exKind === "toxin") openToxinPanel(key); else revealPose(key);
+  }
+
+  // The Explorer shows either one complex in 3D (Complexes) or one toxin on its own page (Toxin).
+  function applyExplorerKind() {
+    const toxin = state.exKind === "toxin";
+    const pose = document.getElementById("explorer-pose"), tx = document.getElementById("explorer-toxin");
+    if (pose) pose.hidden = toxin;
+    if (tx) tx.hidden = !toxin;
+    const hasComplex = toxin && swData().byToxin.has(state.exToxinId);
+    document.querySelectorAll("[data-exmode]").forEach((b) => {
+      const kind = b.getAttribute("data-exmode");
+      b.setAttribute("aria-pressed", kind === (toxin ? "toxin" : "complex") ? "true" : "false");
+      if (kind === "complex") { b.disabled = toxin && !hasComplex; b.title = b.disabled ? "This toxin has no complex yet" : ""; }
+    });
+    if (toxin) renderToxinSwitcher(state.exToxinId);
+    else if (state.swPose) renderSwitcher(state.swPose);
+    updateStepper();
+  }
+
+  function renderToxinSwitcher(toxinId) {
+    const nav = document.getElementById("pose-switcher");
+    if (!nav) return;
+    closeSwMenu();
+    const t = toxinMenuItems().find((x) => x.id === toxinId);
+    nav.innerHTML = '<span class="sw-wrap"><button type="button" class="sw-btn" data-sw="toxin" aria-haspopup="listbox" aria-expanded="false" aria-label="Toxin: ' + escapeHtml(toxinId) + '. Change toxin">' +
+      '<span class="sw-dot" style="background:' + escapeHtml((t && t.color) || "#71717a") + '"></span><b>' + escapeHtml(toxinId) + '</b> <span class="sw-name">' + escapeHtml(shortToxinName((t && t.name) || "")) + '</span><span class="sw-caret" aria-hidden="true">\u25be</span></button></span>';
+    nav.querySelectorAll(".sw-btn").forEach((btn) => btn.addEventListener("click", () => openSwMenu("toxin", btn)));
+  }
+
+  // The Complexes | Toxin switch: the toxin of the complex on screen, or the best complex of the toxin on screen.
+  function setExplorerKind(kind) {
+    if (kind === "toxin") {
+      if (state.exKind === "toxin") return;
+      openToxinPanel((state.swPose && state.swPose.toxin_id) || "T001");
+      return;
+    }
+    if (state.exKind !== "toxin") return;
+    const last = state.swPose && state.swPose.toxin_id === state.exToxinId ? state.swPose : null;
+    const target = last || swBestPose(state.exToxinId, state.swPose && state.swPose.channel);
     if (target) revealPose(target.pose_id);
   }
 
@@ -639,10 +719,10 @@
   }
 
   // A pose link whose id is not in this version of the atlas (ids change when the data is regenerated).
-  function showRouteNotice(id) {
+  function showRouteNotice(id, what) {
     const box = document.getElementById("route-notice");
     if (!box) return;
-    document.getElementById("route-notice-text").textContent = "That pose (" + id + ") is not in this version of the atlas.";
+    document.getElementById("route-notice-text").textContent = "That " + (what || "pose") + " (" + id + ") is not in this version of the atlas.";
     box.hidden = false;
     history.replaceState(null, "", location.pathname + location.search);
   }
@@ -650,8 +730,9 @@
   // Each page has its own tab title, so history, bookmarks and open tabs tell them apart.
   const BASE_TITLE = document.title;
   function setPageTitle(detail) {
-    if (detail) state.poseTitle = detail;
-    detail = detail || state.poseTitle;
+    const onToxin = state.view === "explorer" && state.exKind === "toxin" && state.toxinTitle;
+    if (detail && !onToxin) state.poseTitle = detail;
+    detail = onToxin ? state.toxinTitle : detail || state.poseTitle;
     const names = { welcome: "", overview: "About", taxonomy: "Catalog", explorer: "Explorer" };
     const parts = [];
     if (state.view === "explorer" && detail) parts.push(detail);
@@ -715,7 +796,8 @@
     }
     if (viewName === "explorer" && !(opts && opts.pose)) {
       // The tab returns to the pose last opened; the first time it opens Calciseptine (T001).
-      if (state.explorerReady) {
+      if (state.exKind === "toxin" && state.exToxinId) { applyExplorerKind(); queueRoute(); }
+      else if (state.explorerReady) {
         const again = document.getElementById("btn-random-again");
         if (again && !again.hidden) clearSpotlightBanner(); // a "Random pick" note belongs to the moment it was made
         setExplorerMode("pose");
@@ -2243,7 +2325,7 @@
       ["Animal / Source", escapeHtml(tMeta.animal_group || pose.animal_group || "--")],
       ["PTMs", escapeHtml(tMeta.ptms || "None")],
       ["Family / Fold", escapeHtml(tMeta.family_fold || tMeta.fold_superfamily || "--")],
-      ["Active subtypes", escapeHtml(tMeta.confirmed_subtypes || "--")],
+      ["Active subtypes", escapeHtml(String(tMeta.confirmed_subtypes || "--").replace(/\bCav/g, "CaV"))],
       ["Evidence tier", escapeHtml(tMeta.evidence_tier_full || "--")],
     ];
     if (tMeta.key_toxin_residues) {
@@ -2329,7 +2411,7 @@
       ["Modeled complexes", escapeHtml(String(catItem.n_modeled_complexes) + " complexes (" + (catItem.modeled_channels || []).join(", ") + ")")],
       ["Curated SS", escapeHtml(catItem.disulfides_curated || "--")],
       ["PTMs", escapeHtml(catItem.ptms || "None")],
-      ["Active subtypes", escapeHtml(catItem.confirmed_subtypes || "--")],
+      ["Active subtypes", escapeHtml(String(catItem.confirmed_subtypes || "--").replace(/\bCav/g, "CaV"))],
       ["Evidence tier", escapeHtml(catItem.evidence_tier_full || "--")],
     ];
     document.getElementById("insp-curated-kv").innerHTML = kvRows
@@ -2633,7 +2715,7 @@
   function setTierFilter(newTier) {
     state.tierFilter = newTier;
     const modeHint = document.getElementById("table-mode-hint");
-    if (modeHint) modeHint.textContent = newTier === "catalog" ? "Click a toxin to see its complexes" : "Click any row to open it in the 3D Explorer";
+    if (modeHint) modeHint.textContent = newTier === "catalog" ? "Click a toxin to open its page in the Explorer" : "Click any row to open it in the 3D viewer";
     document.querySelectorAll(".tier-tab").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-tier") === newTier);
     });
@@ -2927,8 +3009,6 @@
     if (!state.toxinViewerHost) {
       state.toxinViewerHost = document.createElement("div");
       state.toxinViewerHost.className = "tp-viewer";
-      state.toxinViewer = $3Dmol.createViewer(state.toxinViewerHost, { backgroundColor: "#ffffff", antialias: true, cartoonQuality: SoftLook.LOOK.quality });
-      SoftLook.prepareViewer(state.toxinViewer);
     }
     slot.innerHTML = "";
     if (!poseId) {
@@ -2937,6 +3017,11 @@
       return;
     }
     slot.appendChild(state.toxinViewerHost);
+    if (!state.toxinViewer) {
+      // created once the box is on the page and has its size: a viewer made off-screen draws into a zero-size canvas and floods the console
+      state.toxinViewer = $3Dmol.createViewer(state.toxinViewerHost, { backgroundColor: "#ffffff", antialias: true, cartoonQuality: SoftLook.LOOK.quality });
+      SoftLook.prepareViewer(state.toxinViewer);
+    }
     const pose = state.allPosesById.get(poseId);
     try {
       const text = await fetchPdbText(pose.pdb_file);
@@ -3036,6 +3121,11 @@
     const panel = document.getElementById("toxin-panel");
     const cat = (state.atlas.catalog || []).find((c) => c.toxin_id === toxinId);
     if (!panel || !cat) return;
+    switchView("explorer", { pose: true });
+    state.explorerReady = true;
+    state.exKind = "toxin";
+    state.exToxinId = toxinId;
+    state.toxinTitle = toxinId + " " + shortToxinName(cat.toxin_name) + " (toxin)";
     const tox = (state.atlas.toxins || {})[toxinId] || cat;
     const poses = (state.atlas.poses || [])
       .filter((p) => p.toxin_id === toxinId)
@@ -3047,41 +3137,43 @@
     const notConverged = CHANNEL_ORDER.filter((ch) => modeled.includes(ch) && !converged.has(ch));
     const notModeled = CHANNEL_ORDER.filter((ch) => !modeled.includes(ch));
     const bestId = focusPoseId || cat.best_pose_id || (poses[0] && poses[0].pose_id) || "";
+    const bestPose = poses.find((p) => p.pose_id === bestId) || (state.atlas.experimental_benchmarks || []).find((e) => e.pose_id === bestId);
+    const kicker = [cat.toxin_id, cat.animal_group, cat.scaffold_group].filter((x, i, a) => x && a.indexOf(x) === i).join(" · ");
 
     const complexRows = poses
       .map(
         (p) =>
           '<tr data-tp-pose="' + escapeHtml(p.pose_id) + '" class="' + (p.pose_id === bestId ? "is-focus" : "") + '">' +
-          "<td>" + CAV_LABEL(p.channel) + "</td><td>" + escapeHtml(stateLabel(p)) + "</td><td>" + escapeHtml(p.site_label || "") + "</td>" +
-          "<td>" + (p.med10_I_sc != null ? formatNum(p.med10_I_sc, 1) : "–") + "</td>" +
-          "<td>" + (p.med10_rmsBB_if != null ? formatNum(p.med10_rmsBB_if, 2) + " Å" : "–") + "</td>" +
-          "<td>" + (p.boltz_iptm != null ? formatNum(p.boltz_iptm, 2) : "–") + "</td>" +
-          '<td><button type="button" class="tp-open" data-tp-open="' + escapeHtml(p.pose_id) + '">Open in 3D Explorer</button></td></tr>'
+          '<td class="tp-ch">' + CAV_LABEL(p.channel) + "</td><td>" + escapeHtml(stateLabel(p)) + '</td><td data-l="Site">' + escapeHtml(p.site_label || "") + "</td>" +
+          '<td data-l="I_sc (REU)">' + (p.med10_I_sc != null ? formatNum(p.med10_I_sc, 1) : "–") + "</td>" +
+          '<td data-l="rmsBB_if">' + (p.med10_rmsBB_if != null ? formatNum(p.med10_rmsBB_if, 2) + " Å" : "–") + "</td>" +
+          '<td data-l="ipTM">' + (p.boltz_iptm != null ? formatNum(p.boltz_iptm, 2) : "–") + "</td>" +
+          '<td><button type="button" class="tp-open" data-tp-open="' + escapeHtml(p.pose_id) + '">Open in 3D</button></td></tr>'
       )
       .join("");
     const expRows = ((state.atlas.experimental_benchmarks || []).filter((e) => e.toxin_id === toxinId))
       .map(
         (e) =>
-          '<tr data-tp-pose="' + escapeHtml(e.pose_id) + '"><td>' + CAV_LABEL(e.channel) + "</td>" +
+          '<tr data-tp-pose="' + escapeHtml(e.pose_id) + '"><td class="tp-ch">' + CAV_LABEL(e.channel) + "</td>" +
           '<td colspan="4">Experimental structure · PDB ' + escapeHtml(e.pdb_id) + " · " + escapeHtml(String(e.resolution_A)) + " Å cryo-EM</td><td></td>" +
-          '<td><button type="button" class="tp-open" data-tp-open="' + escapeHtml(e.pose_id) + '">Open in 3D Explorer</button></td></tr>'
+          '<td><button type="button" class="tp-open" data-tp-open="' + escapeHtml(e.pose_id) + '">Open in 3D</button></td></tr>'
       )
       .join("");
     const mutedRows = notConverged
-      .map((ch) => '<tr class="is-muted"><td>' + CAV_LABEL(ch) + '</td><td colspan="6">Modeled, no converged pose yet</td></tr>')
+      .map((ch) => '<tr class="is-muted"><td class="tp-ch">' + CAV_LABEL(ch) + '</td><td colspan="6">Modeled, no converged pose yet</td></tr>')
       .join("");
 
     panel.innerHTML =
       '<div class="tp-head">' +
       '<div class="tp-title">' + animalIconHtml(cat.animal_group, "is-large") +
       "<div>" +
-      '<div class="tp-kicker">' + escapeHtml(cat.toxin_id + " · " + (cat.animal_group || "") + " · " + (cat.scaffold_group || "")) + "</div>" +
+      '<div class="tp-kicker">' + escapeHtml(kicker) + "</div>" +
       '<h3 class="tp-name">' + escapeHtml(shortToxinName(cat.toxin_name)) + "</h3>" +
       '<p class="tp-sub"><em>' + escapeHtml(cat.organism || "") + "</em>" + (cat.uniprot ? " · UniProt " + escapeHtml(String(cat.uniprot).split(";")[0]) : "") + " · Evidence tier " + escapeHtml(cat.evidence_tier || "E") + "</p>" +
       "</div></div>" +
       '<div class="tp-head-actions">' +
-      (bestId ? '<button type="button" class="tp-open is-primary" data-tp-open="' + escapeHtml(bestId) + '">Open best complex in 3D Explorer</button>' : "") +
-      '<button type="button" class="tp-close" aria-label="Close the toxin panel" title="Close">×</button></div></div>' +
+      (bestId ? '<button type="button" class="tp-open is-primary" data-tp-open="' + escapeHtml(bestId) + '">Open best complex' + (bestPose ? " \u00b7 " + CAV_LABEL(bestPose.channel) : "") + "</button>" : "") +
+      "</div></div>" +
       '<div class="tp-grid">' +
       '<div class="tp-col"><h4 class="tp-h">Toxin structure</h4><div id="tp-viewer-slot"></div><p class="tp-cap" id="tp-viewer-cap"></p></div>' +
       '<div class="tp-col"><h4 class="tp-h">Complexes of this toxin</h4>' +
@@ -3102,15 +3194,10 @@
     state.toxinPanelFor = toxinId;
     panel.hidden = false;
     linkBridgeHover(panel);
-    panel.querySelector(".tp-close").addEventListener("click", () => {
-      panel.hidden = true;
-    });
     panel.querySelectorAll("[data-tp-open]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        clearSpotlightBanner();
-        goToExplorer();
-        selectPose(btn.getAttribute("data-tp-open"));
+        revealPose(btn.getAttribute("data-tp-open")); // the complex, in the Complexes view of the Explorer
       });
     });
     panel.querySelectorAll("tr[data-tp-pose]").forEach((tr) => {
@@ -3119,7 +3206,10 @@
         showToxinOnly(tr.getAttribute("data-tp-pose"), cat.hex_code);
       });
     });
-    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    applyExplorerKind();
+    setPageTitle();
+    queueRoute();
+    window.scrollTo(0, 0);
     showToxinOnly(bestId, cat.hex_code);
     const sel = await loadSelectivity();
     const target = document.getElementById("tp-selectivity");
@@ -3215,8 +3305,7 @@
       drawerEl.querySelectorAll("[data-tax-pose]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const pid = btn.getAttribute("data-tax-pose");
-          const p = state.allPosesById.get(pid);
-          if (p) openToxinPanel(p.toxin_id, pid);
+          if (state.allPosesById.has(pid)) revealPose(pid);
         });
       });
     }
@@ -3670,7 +3759,6 @@
       return;
     }
     if (item.type === "toxin") {
-      switchView("taxonomy");
       await openToxinPanel(item.id);
       return;
     } else {
@@ -3788,7 +3876,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "topview-open";
-        btn.textContent = "Open in 3D Explorer";
+        btn.textContent = "Open in the 3D viewer";
         btn.addEventListener("click", () => openPoseFromTopView(p));
         readout.appendChild(btn);
       }
@@ -4236,7 +4324,7 @@
         gh.rel = "noopener";
         actions.appendChild(gh);
         if (st.explorer) {
-          const ex = mk("button", "pipe-btn pipe-btn-primary", "Open in 3D Explorer");
+          const ex = mk("button", "pipe-btn pipe-btn-primary", "Open in the 3D viewer");
           ex.type = "button";
           ex.addEventListener("click", () => {
             close();
@@ -4528,7 +4616,9 @@
     const noticeCat = document.getElementById("route-notice-catalog");
     if (noticeCat) noticeCat.addEventListener("click", () => { document.getElementById("route-notice").hidden = true; switchView("taxonomy"); });
     document.addEventListener("pointerdown", (e) => { if (state.swOpen && !e.target.closest(".sw-wrap")) closeSwMenu(); });
-    document.querySelectorAll(".axis-btn").forEach((b) => b.addEventListener("click", () => { state.navAxis = b.getAttribute("data-axis"); updateStepper(); }));
+    document.querySelectorAll("[data-exmode]").forEach((b) => b.addEventListener("click", () => setExplorerKind(b.getAttribute("data-exmode"))));
+    const toxinLink = document.getElementById("vp-toxin-link");
+    if (toxinLink) toxinLink.addEventListener("click", () => { if (state.swPose) openToxinPanel(state.swPose.toxin_id); });
     const prevBtn = document.getElementById("btn-pose-prev");
     const nextBtn = document.getElementById("btn-pose-next");
     if (prevBtn) prevBtn.addEventListener("click", () => stepPose(-1));
@@ -4565,7 +4655,7 @@
 
     window.addEventListener("resize", () => {
       // a hidden viewer has no size; drawing it is what fills the console with "framebuffer is incomplete"
-      if (state.viewer && state.view === "explorer" && state.explorerMode === "pose") state.viewer.resize();
+      if (state.viewer && state.view === "explorer" && state.explorerMode === "pose" && state.exKind !== "toxin") state.viewer.resize();
     });
   }
 

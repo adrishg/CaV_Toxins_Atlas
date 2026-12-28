@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229y" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229zb" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -206,21 +206,20 @@
   <!-- VIEW 2: INTERACTIVE 3D EXPLORER                                       -->
   <!-- ===================================================================== -->
   <div id="view-explorer" style="display:none;">
-    <div id="explorer-pose">
     <div class="pose-topbar">
+      <div class="ex-mode" role="group" aria-label="What to explore">
+        <button type="button" class="ex-mode-btn" data-exmode="complex" aria-pressed="true">Complexes</button>
+        <button type="button" class="ex-mode-btn" data-exmode="toxin" aria-pressed="false">Toxin</button>
+      </div>
       <div class="pose-switcher" id="pose-switcher" role="group" aria-label="Change the toxin or the channel"></div>
       <div class="pose-stepper" role="group" aria-label="Step through the atlas">
-        <span class="pose-axis-lead">Step through</span>
-        <div class="pose-axis" role="group" aria-label="Step along toxins or channels">
-          <button type="button" class="axis-btn" data-axis="toxin" aria-pressed="true">Toxins</button>
-          <button type="button" class="axis-btn" data-axis="channel" aria-pressed="false">Channels</button>
-        </div>
         <button type="button" class="btn-toggle" id="btn-pose-prev" aria-label="Previous">&lsaquo; Prev</button>
         <span class="pose-step-label" id="pose-step-label" aria-live="polite"></span>
         <button type="button" class="btn-toggle" id="btn-pose-next" aria-label="Next">Next &rsaquo;</button>
       </div>
     </div>
 
+    <div id="explorer-pose">
     <!-- Main Interactive Workspace -->
     <main class="workspace-container">
       <!-- Top Row: 3D Viewport (Left) + Detail Inspector (Right) -->
@@ -242,6 +241,7 @@
               <div>
                 <div class="viewport-heading-text" id="vp-title">Loading structure...</div>
                 <div class="viewport-subheading-text" id="vp-subtitle">Membrane-oriented 3D Complex</div>
+                <button type="button" class="vp-toxin-link" id="vp-toxin-link">About this toxin &rarr;</button>
               </div>
             </div>
             <div id="vp-badges" class="vp-badges"></div>
@@ -275,7 +275,7 @@
                 <span class="tool-group-label">View</span>
                 <button type="button" class="btn-tool" id="btn-view-side" title="Extracellular (+z) up, Intracellular (-z) down">Side (+z up)</button>
                 <button type="button" class="btn-tool" id="btn-view-top" title="Look down pore axis from extracellular side">Top</button>
-                <button type="button" class="btn-tool" id="btn-view-toxin" title="Zoom to toxin">Toxin</button>
+                <button type="button" class="btn-tool" id="btn-view-toxin" title="Zoom to toxin">Toxin close-up</button>
                 <button type="button" class="btn-tool" id="btn-reset-all" title="Reset filters and camera to the default Extracellular (+z) up view">Reset</button>
                 <button type="button" class="btn-tool" id="btn-snapshot" title="Download the current 3D view as PNG">PNG</button>
                 <button type="button" class="btn-tool" id="btn-copy-link" title="Copy a link that opens this exact pose">Copy link</button>
@@ -412,6 +412,10 @@
 
     </main>
     </div>
+
+    <div id="explorer-toxin" hidden>
+      <section class="card toxin-panel" id="toxin-panel" aria-label="Toxin page"></section>
+    </div>
   </div>
 
   <!-- ===================================================================== -->
@@ -434,19 +438,17 @@
     <details class="browse-section" id="browse-toxin" open>
       <summary>
         <span class="browse-title">Browse by toxin</span>
-        <span class="browse-sub">The 205 active toxins, grouped by animal and fold. Pick one to see its complexes, its sequence and disulfides, and how its interface compares across channels.</span>
+        <span class="browse-sub">The 205 active toxins, grouped by animal and fold. Pick one to open its page in the Explorer: its complexes, its sequence and disulfides, and how its interface compares across channels.</span>
       </summary>
       <div class="tax-animal-pills" id="tax-animal-pills"></div>
       <div id="taxonomy-toxins-grid" class="tax-toxins-grid"></div>
     </details>
 
-    <section class="card toxin-panel" id="toxin-panel" aria-label="Toxin details" hidden></section>
-
     <section class="card workspace-table-section" id="catalog-table" aria-label="Filterable data table">
     <div class="overview-section-header catalog-data-header">
       <div>
         <h3 class="overview-section-title">Browse the data</h3>
-        <p class="overview-section-sub">Filter every complex and toxin, export the rows to CSV, or click a row to open it in the 3D Explorer.</p>
+        <p class="overview-section-sub">Filter every complex and toxin, export the rows to CSV, or click a row to open it in the 3D viewer.</p>
       </div>
     </div>
         <div class="table-controls">
@@ -460,7 +462,7 @@
             <div class="table-status-bar">
               <span id="table-count-label">Showing 112 poses</span>
               <span class="status-sep">·</span>
-              <span id="table-mode-hint">Click any row to open it in the 3D Explorer</span>
+              <span id="table-mode-hint">Click any row to open it in the 3D viewer</span>
             </div>
           </div>
 
@@ -551,6 +553,6 @@
 
   <script src="js/soft_look.js?v=20261228g"></script>
   <script src="js/globe.js?v=20261229o"></script>
-  <script src="js/app.js?v=20261229zd"></script>
+  <script src="js/app.js?v=20261229zg"></script>
 </body>
 </html>
