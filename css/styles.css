@@ -3570,3 +3570,9 @@ kbd {
 /* The V of CaV is a subscript everywhere, the header name included */
 .atlas-brand-name sub, .atlas-footer-title sub, .tv-title sub { font-size: 0.68em; line-height: 0; vertical-align: -0.26em; }
 .cav-text { display: inline; }
+
+/* About: the logo sits in the closing card, as its first column */
+.overview-refs-grid.has-logo { grid-template-columns: 210px 1fr 1fr; align-items: center; gap: 32px; }
+.overview-closing-logo { width: 210px; height: auto; display: block; }
+@media (max-width: 1179px) { .overview-refs-grid.has-logo { grid-template-columns: 160px 1fr; } .overview-refs-grid.has-logo > :last-child { grid-column: 1 / -1; } .overview-closing-logo { width: 160px; } }
+@media (max-width: 760px) { .overview-refs-grid.has-logo { grid-template-columns: 1fr; } .overview-closing-logo { width: 170px; } }
