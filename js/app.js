@@ -195,7 +195,7 @@
   function tierBadgeClass(tierText) {
     const t = String(tierText || "");
     if (t.includes("Strong")) return "badge-strong";
-    if (t.includes("Stage 2") || t.includes("Good Funnel")) return "badge-stage2";
+    if (t.includes("Stage 2") || t.includes("Good Funnel")) return "badge-good"; // the existing green badge; badge-stage2 had no style
     if (t.includes("Stage 1") || t.includes("Converged")) return "badge-stage1";
     return "badge-unconv";
   }
@@ -409,7 +409,10 @@
     } else if (h === "#about" || h === "#overview") switchView("overview");
     else if (h === "#catalog") switchView("taxonomy");
     else if (h === "#explorer") switchView("explorer");
-    else switchView("welcome");
+    else {
+      switchView("welcome");
+      if (h && h !== "#" && h !== "#home" && h !== "#welcome") history.replaceState(null, "", location.pathname + location.search);
+    }
   }
 
   // The Explorer is the viewer for one complex. The globe, where a toxin is picked, lives on Home.
@@ -464,6 +467,13 @@
     if (onChannel && onChannel.length) return onChannel[0];
     const all = (sw.byToxin.get(toxinId) || []).slice().sort((a, b) => CH_ORDER.indexOf(a.channel) - CH_ORDER.indexOf(b.channel) || sw.rankOf(a) - sw.rankOf(b));
     return all[0] || null;
+  }
+
+  // An experimental structure has no modeled site or fold of its own: it borrows them from the modeled pose of the same toxin and channel.
+  function modeledBasis(pose) {
+    if (!pose || !pose.is_exp) return pose;
+    const best = swBestPose(pose.toxin_id, pose.channel);
+    return best && !best.is_exp ? best : pose;
   }
 
   function swPoseNote(q) {
@@ -609,7 +619,7 @@
     if (!label) return;
     document.querySelectorAll(".axis-btn").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-axis") === state.navAxis ? "true" : "false"));
     const s = stepList();
-    label.textContent = s && s.i >= 0 ? s.i + 1 + " of " + s.n : "";
+    label.innerHTML = s && s.i >= 0 ? formatCaVHtml(escapeHtml((state.navAxis === "channel" ? "Channel " : "Toxin ") + (s.i + 1) + " of " + s.n + " " + s.where)) : "";
     label.title = s && s.i >= 0 ? (state.navAxis === "channel" ? "Channels " : "Toxins ") + s.where : "";
     ["btn-pose-prev", "btn-pose-next"].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = !s || s.n < 2; });
   }
@@ -2150,12 +2160,12 @@
     if (tMeta.scaffold_group) metaParts.push(escapeHtml(tMeta.scaffold_group));
     if (tMeta.uniprot) {
       const upFirst = tMeta.uniprot.split(/[;, ]+/)[0];
+      // a link only for a real accession; notes such as "(no verified accession)" stay plain text
+      const isAccession = /^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$/.test(upFirst);
       metaParts.push(
-        'UniProt: <a href="https://www.uniprot.org/uniprotkb/' +
-          encodeURIComponent(upFirst) +
-          '" target="_blank" rel="noopener">' +
-          escapeHtml(tMeta.uniprot) +
-          "</a>"
+        isAccession
+          ? 'UniProt: <a href="https://www.uniprot.org/uniprotkb/' + encodeURIComponent(upFirst) + '" target="_blank" rel="noopener">' + escapeHtml(tMeta.uniprot) + "</a>"
+          : "UniProt: " + escapeHtml(tMeta.uniprot)
       );
     }
     document.getElementById("insp-meta").innerHTML = metaParts.join(" · ");
@@ -2168,9 +2178,9 @@
     document.getElementById("btn-download-pdb").disabled = false;
 
     // Quantitative Metrics Grid
-    document.getElementById("m-isc").textContent = pose.med10_I_sc != null ? formatNum(pose.med10_I_sc, 2) : "Pending";
+    document.getElementById("m-isc").textContent = pose.med10_I_sc != null ? formatNum(pose.med10_I_sc, 2) : pose.is_exp ? "n/a" : "Pending";
     document.getElementById("m-isc-note").textContent =
-      pose.iqr10_I_sc != null ? "med10 REU (IQR " + formatNum(pose.iqr10_I_sc, 2) + ")" : "Stage 1 medoid";
+      pose.iqr10_I_sc != null ? "med10 REU (IQR " + formatNum(pose.iqr10_I_sc, 2) + ")" : pose.is_exp ? "Experimental structure, not docked" : "Stage 1 medoid";
 
     document.getElementById("m-rmsbb").textContent =
       pose.med10_rmsBB_if != null ? formatNum(pose.med10_rmsBB_if, 2) + " Å" : "--";
@@ -2227,8 +2237,9 @@
         "</div>";
     }
 
+    const basis = modeledBasis(pose);
     const kvRows = [
-      ["Binding site", escapeHtml(pose.detailed_site || pose.site_label || "--")],
+      ["Binding site", escapeHtml(basis.detailed_site || basis.site_label || "--")],
       ["Animal / Source", escapeHtml(tMeta.animal_group || pose.animal_group || "--")],
       ["PTMs", escapeHtml(tMeta.ptms || "None")],
       ["Family / Fold", escapeHtml(tMeta.family_fold || tMeta.fold_superfamily || "--")],
@@ -2249,7 +2260,7 @@
     renderInspectorReferences(tMeta);
 
     // Residue Contact Table
-    renderContactsTable(contactData);
+    renderContactsTable(contactData, pose);
   }
 
   function renderInspectorReferences(tMeta) {
@@ -2344,16 +2355,12 @@
       arcsEl.innerHTML = disulfideArcsSvg(seqLen, br, fromModel ? contactData.disulfides.map((d) => d.dist_A) : null);
       linkBridgeHover(arcsEl);
     }
-    const residues =
-      contactData && contactData.toxin_residues && contactData.toxin_residues.length
-        ? contactData.toxin_residues
-        : Array.from(tMeta.sequence || "").map((aa, idx) => ({
-            resnum: idx + 1,
-            aa: aa,
-            in_ss: aa === "C",
-            is_contact: false,
-            min_z: 25.0,
-          }));
+    // The model can lack the last residues of a toxin, so the tiles follow the full sequence and take the contact data
+    // from the model wherever it has that residue.
+    const inModel = new Map(((contactData && contactData.toxin_residues) || []).map((r) => [r.resnum, r]));
+    const residues = (tMeta.sequence || "").length
+      ? Array.from(tMeta.sequence).map((aa, idx) => inModel.get(idx + 1) || { resnum: idx + 1, aa: aa, in_ss: aa === "C", is_contact: false, min_z: null, absent: Boolean(inModel.size) })
+      : (contactData && contactData.toxin_residues) || [];
 
     if (!residues.length) {
       container.innerHTML = '<span style="color:var(--ink-muted);font-size:12px;">Sequence pending curation</span>';
@@ -2365,11 +2372,13 @@
         const cls = ["seq-tile"];
         if (r.in_ss || r.aa === "C") cls.push("is-cys");
         if (r.is_contact) cls.push("is-contact");
+        if (r.absent) cls.push("is-absent");
         if (r.min_z != null && r.min_z < 15.0) cls.push("in-membrane");
         const tipParts = [r.aa + r.resnum];
         if (r.in_ss) tipParts.push("Disulfide Cys");
         if (r.is_contact) tipParts.push("Paratope contact (" + r.min_dist_A + " Å)");
         if (r.min_z != null) tipParts.push("min z = " + r.min_z + " Å");
+        if (r.absent) tipParts.push("not in the model");
         return (
           '<div class="' +
           cls.join(" ") +
@@ -2427,7 +2436,7 @@
     }
   }
 
-  function renderContactsTable(contactData) {
+  function renderContactsTable(contactData, pose) {
     const titleEl = document.getElementById("contacts-section-title");
     const wrap = document.getElementById("insp-contacts-container");
     const clearBtn = document.getElementById("btn-clear-contact-zoom");
@@ -2435,7 +2444,7 @@
 
     if (!contactData || !contactData.contacts || contactData.contacts.length === 0) {
       titleEl.textContent = "Residue contact network (< 4.5 Å)";
-      wrap.innerHTML = '<div class="empty-notice">No heavy-atom residue pairs within 4.5 Å.</div>';
+      wrap.innerHTML = '<div class="empty-notice">' + (pose && pose.is_exp ? "Contacts are not computed for experimental structures." : "No heavy-atom residue pairs within 4.5 Å.") + "</div>";
       return;
     }
 
@@ -2623,6 +2632,8 @@
 
   function setTierFilter(newTier) {
     state.tierFilter = newTier;
+    const modeHint = document.getElementById("table-mode-hint");
+    if (modeHint) modeHint.textContent = newTier === "catalog" ? "Click a toxin to see its complexes" : "Click any row to open it in the 3D Explorer";
     document.querySelectorAll(".tier-tab").forEach((b) => {
       b.classList.toggle("active", b.getAttribute("data-tier") === newTier);
     });
@@ -2643,6 +2654,7 @@
     const sub = document.getElementById("relational-subtitle");
     if (!wrap || !pose) return;
 
+    const basis = modeledBasis(pose);
     const chDisp = pose.channel.replace("Cav", "CaV");
     if (sub) {
       sub.innerHTML = formatCaVHtml(
@@ -2654,7 +2666,7 @@
             ") on " +
             chDisp +
             " · " +
-            (pose.site_label || "Extracellular")
+            (basis.site_label || "Extracellular")
         )
       );
     }
@@ -2668,7 +2680,7 @@
         (p) =>
           p.toxin_id !== pose.toxin_id &&
           p.channel === pose.channel &&
-          p.site_label === pose.site_label
+          p.site_label === basis.site_label
       )
       .sort((a, b) => (a.med10_I_sc ?? 999) - (b.med10_I_sc ?? 999))
       .slice(0, 12);
@@ -2677,7 +2689,7 @@
     const sameFoldMap = new Map();
     for (const p of state.atlas.poses || []) {
       if (p.toxin_id === pose.toxin_id) continue;
-      if (p.fold_superfamily === pose.fold_superfamily || p.scaffold_group === pose.scaffold_group) {
+      if (p.fold_superfamily === basis.fold_superfamily || p.scaffold_group === basis.scaffold_group) {
         const prev = sameFoldMap.get(p.toxin_id);
         if (!prev || (p.med10_I_sc ?? 999) < (prev.med10_I_sc ?? 999)) {
           sameFoldMap.set(p.toxin_id, p);
@@ -2723,7 +2735,7 @@
       "</div></div>" +
       '<div class="rel-card">' +
       '<div class="rel-card-title">Other Toxins at ' +
-      formatCaVHtml(escapeHtml(chDisp + " · " + (pose.site_label || "Site"))) +
+      formatCaVHtml(escapeHtml(chDisp + " · " + (basis.site_label || "Site"))) +
       " (" +
       sameChannelSite.length +
       ")</div>" +
@@ -2735,7 +2747,7 @@
       "</div></div>" +
       '<div class="rel-card">' +
       '<div class="rel-card-title">Related Fold: ' +
-      escapeHtml(pose.fold_superfamily || pose.scaffold_group || "Same scaffold") +
+      escapeHtml(basis.fold_superfamily || basis.scaffold_group || "Same scaffold") +
       " (" +
       sameFold.length +
       ")</div>" +
@@ -2833,6 +2845,8 @@
         );
       })
       .join("");
+    const nearStart = Array.from(cys).some((n) => px(n) - X0 < 34);
+    const nearEnd = Array.from(cys).some((n) => X1 - px(n) < 34);
     const dots = Array.from(cys)
       .sort((a, b) => a - b)
       .map((n, i, all) => {
@@ -2845,7 +2859,7 @@
     return (
       '<svg class="ss-arcs-svg" viewBox="0 0 1000 ' + H + '" role="img" aria-label="Disulfide connectivity" preserveAspectRatio="xMidYMid meet">' +
       '<line x1="' + X0 + '" y1="' + base + '" x2="' + X1 + '" y2="' + base + '" class="ss-base"/>' + arcs + dots +
-      '<text x="' + X0 + '" y="' + (base + 17) + '" class="ss-end">1</text><text x="' + X1 + '" y="' + (base + 17) + '" text-anchor="end" class="ss-end">' + len + "</text></svg>"
+      '<text x="' + X0 + '" y="' + (base + (nearStart ? 32 : 17)) + '" class="ss-end">1</text><text x="' + X1 + '" y="' + (base + (nearEnd ? 32 : 17)) + '" text-anchor="end" class="ss-end">' + len + "</text></svg>"
     );
   }
 
@@ -3429,10 +3443,13 @@
       .join("");
 
     toxContainer.querySelectorAll(".tax-expand-btn").forEach((btn) => {
+      const total = btn.textContent.replace(/\D+/g, "");
       btn.addEventListener("click", () => {
         const extra = btn.previousElementSibling;
-        if (extra) extra.style.display = "contents";
-        btn.remove();
+        if (!extra) return;
+        const open = extra.style.display !== "contents";
+        extra.style.display = open ? "contents" : "none";
+        btn.textContent = open ? "Show less" : "Show all (" + total + ")";
       });
     });
 
@@ -3631,8 +3648,12 @@
     setVal("filter-animal", "ALL");
     switchView("taxonomy");
     setTierFilter(tier);
+    // a single channel is also selected in "Browse by channel", so the page agrees with the table
+    const oneChannel = channel && channel !== "ALL" && !String(channel).startsWith("FAM:");
+    state.lockedChannel = oneChannel ? channel : null;
+    renderTaxonomyView();
     requestAnimationFrame(() => {
-      document.getElementById("catalog-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById(oneChannel ? "browse-channel" : "catalog-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
 
@@ -3943,6 +3964,7 @@
     let allChip = null;
     const applyFilter = () => {
       stage.classList.toggle("is-filtering", shown.size > 0);
+      tagR.textContent = "Atlas \u00b7 " + (shown.size ? dots.filter((d) => shown.has(d.p.ch)).length : data.poses.length);
       dots.forEach((d) => d.node.classList.toggle("is-dim", shown.size > 0 && !shown.has(d.p.ch)));
       const tint = shown.size === 1 ? data.tint[[...shown][0]] : null;
       silFills.forEach((f, i) => {
@@ -4119,6 +4141,11 @@
       clearTimeout(hideTimer);
       if (current !== st.id) {
         card.textContent = "";
+        const x = mk("button", "pipeline-card-close", "\u00d7");
+        x.type = "button";
+        x.setAttribute("aria-label", "Close the step details");
+        x.addEventListener("click", () => { pinned = null; close(); });
+        card.appendChild(x);
         card.appendChild(mk("div", "pipeline-card-kicker", st.k));
         card.appendChild(mk("h4", "pipeline-card-title", st.t));
         card.appendChild(mk("p", "pipeline-card-text", st.text));

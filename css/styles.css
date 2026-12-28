@@ -3580,3 +3580,13 @@ kbd {
 .ov-spot-top { justify-content: flex-start; }
 .ov-spot-id { font-size: 11.5px; font-weight: 650; letter-spacing: 0.01em; color: var(--ink-muted); }
 .story-id { display: inline-block; margin-right: 6px; padding: 1px 7px; font-size: 11.5px; font-weight: 650; color: var(--ink-secondary); background: var(--bg-subtle, #f4f4f5); border: 1px solid var(--border-light); border-radius: 999px; vertical-align: 1px; }
+
+/* Review fixes: no colors or palette change */
+.seq-tile.is-absent { opacity: 0.45; border-style: dashed; }
+.pipeline-card-close { position: absolute; top: 8px; right: 10px; width: 26px; height: 26px; padding: 0; font-size: 18px; line-height: 1; color: var(--ink-muted); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.pipeline-card-close:hover { color: var(--ink); background: var(--bg-hover); }
+.pipeline-card-title { padding-right: 24px; }
+.relational-grid { align-items: start; }
+.tax-tree-drawer { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
+.pose-step-label { min-width: 0; white-space: nowrap; }
+html { scroll-padding-top: 72px; }
