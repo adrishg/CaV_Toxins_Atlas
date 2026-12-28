@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229e" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229f" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -44,6 +44,11 @@
       </div>
     </div>
   </header>
+  <div class="route-notice" id="route-notice" role="status" hidden>
+    <span id="route-notice-text"></span>
+    <button type="button" class="route-notice-link" id="route-notice-catalog">Browse the Catalog</button>
+    <button type="button" class="route-notice-close" id="route-notice-close" aria-label="Dismiss">&times;</button>
+  </div>
 
   <!-- ===================================================================== -->
   <!-- VIEW 0: WELCOME (home): the globe, a way in, and the featured stories  -->
@@ -208,23 +213,15 @@
   <!-- ===================================================================== -->
   <div id="view-explorer" style="display:none;">
     <div id="explorer-pose">
-    <nav class="pose-crumbs" id="pose-crumbs" aria-label="Breadcrumb"></nav>
-    <section class="explorer-intro explorer-intro-pose" aria-label="About the 3D Explorer">
+    <div class="pose-topbar">
       <button type="button" class="btn-toggle btn-back-globe" id="btn-back-globe" title="Back home">&larr; Back home</button>
-      <div class="pose-stepper" role="group" aria-label="Move between toxins">
+      <nav class="pose-crumbs" id="pose-crumbs" aria-label="Breadcrumb"></nav>
+      <div class="pose-stepper" role="group" aria-label="Move between poses">
         <button type="button" class="btn-toggle" id="btn-pose-prev" aria-label="Previous pose">&lsaquo; Previous</button>
         <span class="pose-step-label" id="pose-step-label" aria-live="polite"></span>
         <button type="button" class="btn-toggle" id="btn-pose-next" aria-label="Next pose">Next &rsaquo;</button>
       </div>
-      <p class="explorer-intro-text">Rotate the complex, check its contacts and overlay the same toxin on other channels. Step through the poses, pick an example below, or go home to choose from the globe.</p>
-    </section>
-    <!-- One-click featured example presets -->
-    <section class="spotlight-bar" aria-label="Featured example presets">
-      <div class="spotlight-inner" id="spotlight-bar-pills">
-        <span class="spotlight-label">Spotlights</span>
-        <!-- Populated dynamically from atlas_index.json -->
-      </div>
-    </section>
+    </div>
 
     <!-- Main Interactive Workspace -->
     <main class="workspace-container">
@@ -561,6 +558,6 @@
 
   <script src="js/soft_look.js?v=20261228g"></script>
   <script src="js/globe.js?v=20261229g"></script>
-  <script src="js/app.js?v=20261229h"></script>
+  <script src="js/app.js?v=20261229j"></script>
 </body>
 </html>

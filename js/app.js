@@ -354,6 +354,7 @@
       await revealPose(deepPoseId);
       return;
     }
+    if (deepPoseId) { showRouteNotice(deepPoseId); return; } // a pose link that does not exist
     if (location.hash) applyRouteFromHash();
 
     // No pose is preloaded: the Explorer opens on the atlas globe, and a pose loads when someone picks one.
@@ -398,7 +399,8 @@
     state.routeTimer = setTimeout(() => { state.applyingRoute = false; }, 120);
     if (id) {
       const same = state.view === "explorer" && state.explorerMode === "pose" && state.routePoseId === id;
-      if (state.allPosesById.has(id) && !same) revealPose(id);
+      if (state.allPosesById.has(id)) { if (!same) revealPose(id); }
+      else { switchView("welcome"); showRouteNotice(id); }
     } else if (h === "#about" || h === "#overview") switchView("overview");
     else if (h === "#catalog") switchView("taxonomy");
     else if (h === "#explorer") switchView("explorer");
@@ -422,12 +424,12 @@
     }
   }
 
-  // The poses the Previous and Next buttons step through: every converged pose, by toxin and then by channel.
+  // The poses the Previous and Next buttons step through: every pose of the atlas, by toxin, then channel, then cluster.
   function stepPool() {
     if (!state._stepPool) {
       state._stepPool = (state.atlas.poses || [])
-        .filter((p) => p.cluster_rank === 1 && state.allPosesById.has(p.pose_id))
-        .sort((a, b) => a.toxin_id.localeCompare(b.toxin_id) || String(a.channel).localeCompare(String(b.channel)));
+        .filter((p) => state.allPosesById.has(p.pose_id))
+        .sort((a, b) => a.toxin_id.localeCompare(b.toxin_id) || String(a.channel).localeCompare(String(b.channel)) || (a.cluster_rank || 1) - (b.cluster_rank || 1));
     }
     return state._stepPool;
   }
@@ -466,16 +468,40 @@
     return t1 ? t1.pose_id : null;
   }
 
+  // A pose link whose id is not in this version of the atlas (ids change when the data is regenerated).
+  function showRouteNotice(id) {
+    const box = document.getElementById("route-notice");
+    if (!box) return;
+    document.getElementById("route-notice-text").textContent = "That pose (" + id + ") is not in this version of the atlas.";
+    box.hidden = false;
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+
+  // Each page has its own tab title, so history, bookmarks and open tabs tell them apart.
+  const BASE_TITLE = document.title;
+  function setPageTitle(detail) {
+    if (detail) state.poseTitle = detail;
+    detail = detail || state.poseTitle;
+    const names = { welcome: "", overview: "About", taxonomy: "Catalog", explorer: "Explorer" };
+    const parts = [];
+    if (state.view === "explorer" && detail) parts.push(detail);
+    else if (names[state.view]) parts.push(names[state.view]);
+    if (state.view === "explorer" && detail) parts.push("Explorer");
+    document.title = parts.length ? parts.join(" \u00b7 ") + " \u00b7 " + BASE_TITLE : BASE_TITLE;
+  }
+
   // Breadcrumb over the pose view: Atlas globe > channel > toxin. "Atlas globe" always returns to Home.
-  function setCrumbs(channelLabel, toxinLabel) {
+  function setCrumbs(channelLabel, toxinLabel, channelKey) {
     const nav = document.getElementById("pose-crumbs");
     if (!nav) return;
     const sep = '<span class="crumb-sep" aria-hidden="true">\u203a</span>';
     nav.innerHTML =
       '<button type="button" class="crumb-link" id="crumb-explorer">Atlas globe</button>' +
-      (channelLabel ? sep + "<span>" + formatCaVHtml(escapeHtml(channelLabel)) + "</span>" : "") +
+      (channelLabel ? sep + (channelKey ? '<button type="button" class="crumb-link" data-channel="' + escapeHtml(channelKey) + '" title="Show this channel in the Catalog">' + formatCaVHtml(escapeHtml(channelLabel)) + "</button>" : "<span>" + formatCaVHtml(escapeHtml(channelLabel)) + "</span>") : "") +
       sep + '<span class="crumb-here" aria-current="page">' + formatCaVHtml(escapeHtml(toxinLabel)) + "</span>";
     document.getElementById("crumb-explorer").addEventListener("click", () => switchView("welcome"));
+    const chBtn = nav.querySelector("[data-channel]");
+    if (chBtn) chBtn.addEventListener("click", () => openCatalogWith("stage1", chBtn.getAttribute("data-channel")));
   }
 
   function updateBackButton() {
@@ -520,6 +546,8 @@
   // opts.pose: the caller is about to open a pose, so the Explorer does not open its default one.
   function switchView(viewName, opts) {
     const from = state.view;
+    const notice = document.getElementById("route-notice");
+    if (notice) notice.hidden = true; // a "pose not found" note belongs to the page it was shown on
     state.viewScroll[from] = window.scrollY;
     if (viewName === "explorer" && from !== "explorer") state.poseOrigin = from;
     state.view = viewName;
@@ -540,9 +568,14 @@
     }
     if (viewName === "explorer" && !(opts && opts.pose)) {
       // The tab returns to the pose last opened; the first time it opens Calciseptine (T001).
-      if (state.explorerReady) setExplorerMode("pose");
+      if (state.explorerReady) {
+        const again = document.getElementById("btn-random-again");
+        if (again && !again.hidden) clearSpotlightBanner(); // a "Random pick" note belongs to the moment it was made
+        setExplorerMode("pose");
+      }
       else { const id = defaultPoseId(); if (id) { revealPose(id); return; } }
     } else syncGlobe();
+    setPageTitle();
     queueRoute();
   }
 
@@ -600,6 +633,7 @@
 
   function renderSpotlightBar() {
     const bar = document.getElementById("spotlight-bar-pills");
+    if (!bar) return; // the Explorer has no examples bar; the featured stories are on Home
     const labelHtml = '<span class="spotlight-label">Featured examples:</span>';
     const buttons = (state.atlas.spotlights || [])
       .map(
@@ -780,10 +814,26 @@
     if (!rows.length) {
       const tbody = document.getElementById("atlas-tbody");
       const cols = document.querySelectorAll("#atlas-thead th").length || 10;
+      const q = state.searchQuery.trim();
       tbody.innerHTML =
-        '<tr><td class="table-empty" colspan="' + cols + '">No matches for "' +
-        escapeHtml(state.searchQuery.trim()) + '". Clear the search or reset filters to see all rows.</td></tr>';
+        '<tr><td class="table-empty" colspan="' + cols + '">' +
+        (q ? 'No matches for "' + escapeHtml(q) + '" with these filters.' : "No rows match these filters.") +
+        ' <button type="button" class="table-reset" id="btn-reset-filters">Reset filters</button></td></tr>';
+      document.getElementById("btn-reset-filters").addEventListener("click", resetCatalogFilters);
     }
+  }
+
+  function resetCatalogFilters() {
+    state.searchQuery = "";
+    state.channelFilter = "ALL";
+    state.siteFilter = "ALL";
+    state.scaffoldFilter = "ALL";
+    state.animalFilter = "ALL";
+    [["search-input", ""], ["filter-channel", "ALL"], ["filter-site", "ALL"], ["filter-scaffold", "ALL"], ["filter-animal", "ALL"]].forEach(([id, v]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v;
+    });
+    applyFiltersAndRenderTable();
   }
 
   function renderTableDOM(isCatalogMode) {
@@ -1706,7 +1756,8 @@
     document.getElementById("vp-title").innerHTML = formatCaVHtml(
       escapeHtml(pose.toxin_id + " " + pose.toxin_name + " + " + chDisp + cTag)
     );
-    setCrumbs(chDisp, pose.toxin_id + " " + pose.toxin_name);
+    setCrumbs(chDisp, pose.toxin_id + " " + pose.toxin_name, pose.channel);
+    setPageTitle(pose.toxin_id + " " + pose.toxin_name + " + " + chDisp);
     updateStepper();
 
     const alignNote = contactData
@@ -4186,6 +4237,10 @@
         requestAnimationFrame(() => window.scrollTo(0, state.viewScroll[origin] || 0));
       });
     }
+    const noticeClose = document.getElementById("route-notice-close");
+    if (noticeClose) noticeClose.addEventListener("click", () => { document.getElementById("route-notice").hidden = true; });
+    const noticeCat = document.getElementById("route-notice-catalog");
+    if (noticeCat) noticeCat.addEventListener("click", () => { document.getElementById("route-notice").hidden = true; switchView("taxonomy"); });
     const prevBtn = document.getElementById("btn-pose-prev");
     const nextBtn = document.getElementById("btn-pose-next");
     if (prevBtn) prevBtn.addEventListener("click", () => stepPose(-1));

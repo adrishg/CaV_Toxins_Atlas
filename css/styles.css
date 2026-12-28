@@ -2437,8 +2437,9 @@ kbd {
 .global-search-results {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
+  left: auto;
   right: 0;
+  width: min(440px, calc(100vw - 32px));
   max-height: min(70vh, 480px);
   overflow-y: auto;
   background: #fff;
@@ -2683,6 +2684,8 @@ kbd {
 
 #atlas-tbody tr.selected td {
   background: var(--bg-subtle);
+}
+#atlas-tbody tr.selected td:first-child {
   box-shadow: inset 2px 0 0 var(--ink);
 }
 
@@ -3427,3 +3430,19 @@ kbd {
 .pose-step-label { min-width: 84px; text-align: center; font-size: 12.5px; color: var(--ink-muted); }
 .pose-stepper .btn-toggle[disabled] { opacity: 0.45; cursor: default; }
 @media (max-width: 960px) { .pose-stepper { flex-wrap: wrap; } }
+
+/* ---- Explorer: one row above the molecule ---- */
+.pose-topbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; max-width: 1640px; margin: 0 auto; padding: 12px 24px 0; }
+.pose-topbar .pose-crumbs { flex: 1 1 260px; min-width: 0; max-width: none; margin: 0; padding: 0; }
+.pose-crumbs .crumb-link[data-channel] { text-decoration-style: dotted; }
+@media (max-width: 640px) { .pose-topbar { padding: 10px 16px 0; } }
+
+/* ---- A pose link that does not exist ---- */
+.route-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; max-width: 1440px; margin: 10px auto 0; padding: 10px 14px; font-size: 13.5px; color: var(--ink); background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-md); }
+.route-notice[hidden] { display: none; }
+.route-notice-link { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.route-notice-close { margin-left: auto; appearance: none; background: none; border: 0; font-size: 18px; line-height: 1; color: var(--ink-muted); cursor: pointer; }
+
+/* ---- Catalog empty state ---- */
+.table-empty .table-reset { margin-left: 8px; padding: 4px 10px; font: inherit; font-size: 12.5px; color: var(--ink); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); cursor: pointer; }
+.table-empty .table-reset:hover { background: var(--bg-hover); }
