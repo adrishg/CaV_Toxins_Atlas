@@ -3300,7 +3300,9 @@ kbd {
 /* ---- Welcome page ---- */
 .globe-slot { min-width: 0; }
 .welcome { max-width: 1440px; margin: 0 auto; padding: 8px 24px 48px; }
-.welcome-hero { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 36px; align-items: center; }
+.welcome-hero { display: grid; grid-template-columns: minmax(250px, 330px) minmax(0, 1fr) 300px; gap: 26px; align-items: start; }
+.welcome-side { min-width: 0; }
+.welcome-side .globe-controls { display: flex; gap: 8px; }
 .welcome-copy { display: flex; flex-direction: column; gap: 16px; }
 .welcome-title { margin: 0; font-size: clamp(28px, 3.1vw, 44px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 650; color: var(--ink); }
 .welcome-lead { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--ink-secondary); }
@@ -3411,3 +3413,17 @@ kbd {
 .gs-clear { padding: 7px 10px; font: inherit; font-size: 12.5px; color: var(--ink); background: none; border: 1px solid var(--border-strong); border-radius: var(--radius-md); cursor: pointer; }
 .gs-clear:hover { background: var(--bg-hover); }
 .globe-side .gt-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #18181b; }
+
+@media (max-width: 1279px) {
+  .welcome-hero { grid-template-columns: minmax(0, 1fr) 300px; }
+  .welcome-copy { grid-column: 1 / -1; }
+}
+@media (max-width: 960px) {
+  .welcome-hero { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Pose stepper in the Explorer ---- */
+.pose-stepper { display: flex; align-items: center; gap: 8px; flex: none; }
+.pose-step-label { min-width: 84px; text-align: center; font-size: 12.5px; color: var(--ink-muted); }
+.pose-stepper .btn-toggle[disabled] { opacity: 0.45; cursor: default; }
+@media (max-width: 960px) { .pose-stepper { flex-wrap: wrap; } }

@@ -527,7 +527,7 @@
     G.cardFor = q;
     const tip = $("globe-tip");
     tip.classList.toggle("is-tour", !G.hovered); // the featured toxin's card does not ask for a click
-    if (!q || (q === G.pinned && !G.hovered && !G.lean)) { // a selected toxin is described in the side panel, not over the globe
+    if (!q || (q === G.pinned && !G.hovered)) { // a selected toxin is described in the side panel, not over the globe
       tip.hidden = true;
       return;
     }
@@ -536,20 +536,19 @@
       '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</div>" +
       '<div class="gt-meta">' + ctx.escapeHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
       '<div class="gt-meta">' + ctx.escapeHtml(stageLine) + "</div>" +
-      '<div class="gt-go">' + (G.lean ? "Click to open in 3D" : "Click to select") + "</div>";
+      '<div class="gt-go">' + "Click to select" + "</div>";
     tip.hidden = false;
   }
 
+  // The card sits in a top corner of the globe, the one farthest from the dot, so it never covers the toxin being shown.
   function placeTip() {
     const q = activePoint();
     const tip = $("globe-tip");
     if (!q || tip.hidden) return;
-    const w = $("globe-stage").clientWidth, hh = $("globe-stage").clientHeight;
-    const tw = tip.offsetWidth, th = tip.offsetHeight;
-    let x = q.sx + 16, y = q.sy - th / 2;
-    if (x + tw > w - 8) x = q.sx - tw - 16;
-    y = Math.max(8, Math.min(hh - th - 8, y));
-    tip.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+    const w = $("globe-stage").clientWidth;
+    const tw = tip.offsetWidth;
+    const x = q.sx < w / 2 ? w - tw - 10 : 10;
+    tip.style.transform = "translate(" + Math.round(Math.max(8, x)) + "px,10px)";
   }
 
   function setHover(q) {
@@ -591,12 +590,11 @@
       const p = local(ev);
       const q = hit(p.x, p.y);
       if (!q) return;
-      if (G.lean) ctx.openPose(q.id); // the Welcome page is a door: a click goes straight to the complex
-      else pin(q === G.pinned ? null : q); // in the Explorer a click selects; the side panel opens it
+      pin(q === G.pinned ? null : q); // a click selects; the side panel opens it in the Explorer
     }, opts);
     stage.addEventListener("pointercancel", () => { G.pointerDown = null; G.dragging = false; G.pointerInside = false; setHover(null); }, opts);
     // On the Welcome page the globe fills the first screen, so the wheel must keep scrolling the page rather than zoom.
-    stage.addEventListener("wheel", (ev) => { if (G.lean) ev.stopPropagation(); }, { capture: true, passive: true });
+    stage.addEventListener("wheel", (ev) => { ev.stopPropagation(); }, { capture: true, passive: true });
     stage.addEventListener("wheel", () => { G.dirty = true; }, { passive: true });
     stage.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && G.pinned) { pin(null); return; }

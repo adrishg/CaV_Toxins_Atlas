@@ -49,8 +49,9 @@
     applyingRoute: false,
     routeQueued: false,
     view: "welcome", // the page on screen: welcome, overview, explorer or taxonomy (the Catalog)
-    explorerMode: "globe",
-    poseOrigin: "globe", // where the open pose was picked from, so its back button can return there
+    explorerMode: "pose", // the Explorer is always the pose viewer; the globe lives on Home
+    explorerReady: false, // true once a pose has been opened, so the tab can return to it
+    poseOrigin: "welcome", // where the open pose was picked from, so its back button can return there
     viewScroll: {},
     randomRecent: [],
     allPosesById: new Map(),
@@ -404,20 +405,16 @@
     else switchView("welcome");
   }
 
-  // The Explorer has two screens. "globe" is the atlas: every pose is a dot on a sphere around the channel.
-  // "pose" is the viewer for one complex. Menu clicks open the globe; picking a pose, an example or a table row opens
-  // the viewer, so those callers set the mode right after they switch views.
-  function setExplorerMode(mode) {
-    if (mode !== state.explorerMode && !state.applyingRoute) window.scrollTo(0, 0);
-    state.explorerMode = mode;
-    const g = document.getElementById("explorer-globe");
+  // The Explorer is the viewer for one complex. The globe, where a toxin is picked, lives on Home.
+  function setExplorerMode() {
+    state.explorerMode = "pose";
+    state.explorerReady = true;
     const p = document.getElementById("explorer-pose");
-    if (g) g.hidden = mode !== "globe";
-    if (p) p.hidden = mode !== "pose";
+    if (p) p.hidden = false;
     syncGlobe();
-    if (mode === "pose") updateBackButton();
+    updateBackButton();
     queueRoute();
-    if (mode === "pose" && state.viewer) {
+    if (state.viewer) {
       requestAnimationFrame(() => {
         state.viewer.resize();
         orientCamera(state.lastCameraView || "side");
@@ -425,42 +422,76 @@
     }
   }
 
-  // Breadcrumb over the pose view: Explorer > channel > toxin. "Explorer" always returns to the atlas globe.
+  // The poses the Previous and Next buttons step through: every converged pose, by toxin and then by channel.
+  function stepPool() {
+    if (!state._stepPool) {
+      state._stepPool = (state.atlas.poses || [])
+        .filter((p) => p.cluster_rank === 1 && state.allPosesById.has(p.pose_id))
+        .sort((a, b) => a.toxin_id.localeCompare(b.toxin_id) || String(a.channel).localeCompare(String(b.channel)));
+    }
+    return state._stepPool;
+  }
+
+  function stepIndex() {
+    const pool = stepPool();
+    const id = state.routePoseId;
+    let i = pool.findIndex((p) => p.pose_id === id);
+    if (i < 0 && id) {
+      const pose = state.allPosesById.get(id);
+      if (pose) i = pool.findIndex((p) => p.toxin_id === pose.toxin_id);
+    }
+    return i;
+  }
+
+  function updateStepper() {
+    const label = document.getElementById("pose-step-label");
+    if (!label) return;
+    const i = stepIndex(), n = stepPool().length;
+    label.textContent = i >= 0 ? "Pose " + (i + 1) + " of " + n : "";
+    ["btn-pose-prev", "btn-pose-next"].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = n < 2; });
+  }
+
+  function stepPose(delta) {
+    const pool = stepPool();
+    if (!pool.length) return;
+    const i = stepIndex();
+    const j = i < 0 ? 0 : (i + delta + pool.length) % pool.length;
+    revealPose(pool[j].pose_id);
+  }
+
+  // The toxin the Explorer opens on the first time: Calciseptine, the first of the catalog.
+  function defaultPoseId() {
+    const poses = (state.atlas.poses || []).filter((p) => state.allPosesById.has(p.pose_id));
+    const t1 = poses.find((p) => p.toxin_id === "T001" && p.cluster_rank === 1) || poses.find((p) => p.toxin_id === "T001") || poses[0];
+    return t1 ? t1.pose_id : null;
+  }
+
+  // Breadcrumb over the pose view: Atlas globe > channel > toxin. "Atlas globe" always returns to Home.
   function setCrumbs(channelLabel, toxinLabel) {
     const nav = document.getElementById("pose-crumbs");
     if (!nav) return;
     const sep = '<span class="crumb-sep" aria-hidden="true">\u203a</span>';
     nav.innerHTML =
-      '<button type="button" class="crumb-link" id="crumb-explorer">Explorer</button>' +
+      '<button type="button" class="crumb-link" id="crumb-explorer">Atlas globe</button>' +
       (channelLabel ? sep + "<span>" + formatCaVHtml(escapeHtml(channelLabel)) + "</span>" : "") +
       sep + '<span class="crumb-here" aria-current="page">' + formatCaVHtml(escapeHtml(toxinLabel)) + "</span>";
-    document.getElementById("crumb-explorer").addEventListener("click", () => {
-      state.poseOrigin = "globe";
-      setExplorerMode("globe");
-    });
+    document.getElementById("crumb-explorer").addEventListener("click", () => switchView("welcome"));
   }
 
   function updateBackButton() {
     const btn = document.getElementById("btn-back-globe");
     if (!btn) return;
-    const labels = { globe: "\u2190 Atlas view", welcome: "\u2190 Back home", overview: "\u2190 Back to About", taxonomy: "\u2190 Back to Catalog" };
-    btn.textContent = labels[state.poseOrigin] || labels.globe;
-    btn.title = state.poseOrigin === "globe" || !labels[state.poseOrigin] ? "Back to the atlas globe" : btn.textContent.replace("\u2190 ", "");
+    const labels = { welcome: "\u2190 Back home", overview: "\u2190 Back to About", taxonomy: "\u2190 Back to Catalog" };
+    btn.textContent = labels[state.poseOrigin] || labels.welcome;
+    btn.title = btn.textContent.replace("\u2190 ", "");
   }
 
   // The globe turns and draws only while it is on screen.
   function syncGlobe() {
     const globe = window.AtlasGlobe;
     if (!globe) return;
-    if (state.view === "welcome") {
-      globe.mount("welcome-globe-slot", true);
-      globe.show();
-    } else if (state.view === "explorer" && state.explorerMode === "globe") {
-      globe.mount("explorer-globe-slot", false);
-      globe.show();
-    } else {
-      globe.hide();
-    }
+    if (state.view === "welcome") globe.show();
+    else globe.hide();
   }
 
   function initGlobe() {
@@ -477,7 +508,7 @@
       pillHtml: (sp) => formatCaVHtml(escapeHtml(sp.pill)),
       openPose: (id) => revealPose(id),
       openSpotlight: (id) => {
-        state.poseOrigin = "globe";
+        state.poseOrigin = "welcome";
         setExplorerMode("pose");
         activateSpotlight(id);
       },
@@ -486,14 +517,11 @@
     });
   }
 
-  // opts.pose: the caller is about to open a pose, so the Explorer is not reset to the globe.
+  // opts.pose: the caller is about to open a pose, so the Explorer does not open its default one.
   function switchView(viewName, opts) {
     const from = state.view;
     state.viewScroll[from] = window.scrollY;
-    if (viewName === "explorer") {
-      if (from !== "explorer") state.poseOrigin = from;
-      else if (state.explorerMode === "globe") state.poseOrigin = "globe";
-    }
+    if (viewName === "explorer" && from !== "explorer") state.poseOrigin = from;
     state.view = viewName;
     const wl = document.getElementById("view-welcome");
     if (wl) wl.style.display = viewName === "welcome" ? "block" : "none";
@@ -510,8 +538,11 @@
       if (state.applyingRoute) requestAnimationFrame(() => window.scrollTo(0, state.viewScroll[viewName] || 0));
       else window.scrollTo(0, 0);
     }
-    if (viewName === "explorer" && !(opts && opts.pose)) setExplorerMode("globe");
-    else syncGlobe();
+    if (viewName === "explorer" && !(opts && opts.pose)) {
+      // The tab returns to the pose last opened; the first time it opens Calciseptine (T001).
+      if (state.explorerReady) setExplorerMode("pose");
+      else { const id = defaultPoseId(); if (id) { revealPose(id); return; } }
+    } else syncGlobe();
     queueRoute();
   }
 
@@ -1676,6 +1707,7 @@
       escapeHtml(pose.toxin_id + " " + pose.toxin_name + " + " + chDisp + cTag)
     );
     setCrumbs(chDisp, pose.toxin_id + " " + pose.toxin_name);
+    updateStepper();
 
     const alignNote = contactData
       ? "α1 core RMSD " + contactData.opm_align_rmsd_A + " Å (" + contactData.opm_align_inliers + " Cα) to CaV1.2 (8FD7)"
@@ -4146,14 +4178,18 @@
     if (backBtn) {
       backBtn.addEventListener("click", () => {
         const origin = state.poseOrigin;
-        if (!origin || origin === "globe") {
-          setExplorerMode("globe");
+        if (!origin || origin === "explorer") {
+          switchView("welcome");
           return;
         }
         switchView(origin);
         requestAnimationFrame(() => window.scrollTo(0, state.viewScroll[origin] || 0));
       });
     }
+    const prevBtn = document.getElementById("btn-pose-prev");
+    const nextBtn = document.getElementById("btn-pose-next");
+    if (prevBtn) prevBtn.addEventListener("click", () => stepPose(-1));
+    if (nextBtn) nextBtn.addEventListener("click", () => stepPose(1));
     const welcomeRandom = document.getElementById("welcome-random");
     if (welcomeRandom) welcomeRandom.addEventListener("click", () => openRandomToxin());
     const randomAgain = document.getElementById("btn-random-again");
