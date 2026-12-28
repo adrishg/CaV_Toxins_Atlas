@@ -3535,3 +3535,30 @@ kbd {
 .hero-map .topview-stage > svg { height: calc(100% - 26px); margin-top: 26px; }
 .topview-readout:empty { border-color: transparent; background: transparent; }
 @media (max-width: 760px) { .hero-map .topview-stage > svg { height: calc(100% - 22px); margin-top: 22px; } }
+
+/* =====================================================================
+   Page system: the same rules on every page
+   1. The page is gray; everything you read sits on a white card.
+   2. One content width on every page, with the same side margins.
+   3. A section is one white card with its own header inside (title, one line of explanation), then its content.
+   4. No page repeats the name of its tab as a title.
+   5. The same space between cards (24 px), the same card padding and the same section title.
+   ===================================================================== */
+:root { --page-w: 1440px; --page-pad: 24px; --card-pad: 26px 28px; --card-gap: 24px; }
+.welcome, .overview-container, .workspace-container, .pose-topbar { max-width: var(--page-w); margin-left: auto; margin-right: auto; padding-left: var(--page-pad); padding-right: var(--page-pad); box-sizing: border-box; }
+.welcome-card, .overview-hero, .overview-closing, .browse-section, .overview-pipeline, .welcome-stories { background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: var(--card-pad); box-shadow: var(--shadow-card); }
+.welcome-card, .overview-hero, .overview-closing, .browse-section, .overview-pipeline, .welcome-stories, #toxin-panel { margin: 0 0 var(--card-gap); }
+.overview-closing, .overview-pipeline, .welcome-stories { margin-top: 0; }
+.overview-section-title, .browse-title { font-size: 20px; font-weight: 650; letter-spacing: -0.015em; color: var(--ink); margin: 0; }
+.overview-section-sub, .browse-sub { font-size: 13.5px; line-height: 1.5; color: var(--ink-muted); margin: 3px 0 0; max-width: 860px; }
+.overview-section-header { margin: 0 0 18px; }
+.browse-section > summary { padding: 0 0 18px 22px; }
+.browse-section:not([open]) > summary { padding-bottom: 0; }
+.browse-section .tax-tree-shell { border: 0; box-shadow: none; border-radius: 0; background: transparent; border-top: 1px solid var(--border-light); }
+.browse-section .tax-tree-canvas { padding-left: 0; }
+.catalog-data-header { margin: 0; padding: var(--card-pad); padding-bottom: 0; }
+#catalog-table .catalog-data-header { margin-top: 0; }
+.workspace-table-section { margin-bottom: var(--card-gap); }
+@media (max-width: 640px) {
+  :root { --page-pad: 16px; --card-pad: 18px 16px; --card-gap: 16px; }
+}

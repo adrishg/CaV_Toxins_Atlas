@@ -46,3 +46,13 @@ The full Boltz-2 ensembles are not in this repository. They will be archived on 
 ## Citation
 
 Manuscript in preparation.
+
+## Page style rules
+
+The same rules apply to every page (they live at the end of `css/styles.css`, under "Page system"):
+
+1. The page is gray; everything you read sits on a white card.
+2. One content width and the same side margins on every page (`--page-w`, `--page-pad`).
+3. A section is one white card with its own header inside (a title and one line of explanation), then its content. Headers do not float on the gray.
+4. No page repeats the name of its tab as a title.
+5. The same space between cards (`--card-gap`), the same card padding (`--card-pad`) and the same section title.

@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229l" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229m" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -416,10 +416,6 @@
   <!-- VIEW 3: DYNAMIC TAXONOMIC TREE & CATALOG VIEWER                       -->
   <!-- ===================================================================== -->
   <section id="view-taxonomy" class="overview-container" style="display:none;">
-    <div class="catalog-intro">
-      <h2 class="explorer-intro-title">Catalog</h2>
-      <p class="explorer-intro-text">Browse the atlas by channel or by toxin. Pick a toxin to see all of its complexes, its sequence and disulfides, and how its interface compares across channels, then open any complex in the 3D Explorer. The full data table, with CSV export, is at the bottom.</p>
-    </div>
     <details class="browse-section" id="browse-channel" open>
       <summary>
         <span class="browse-title">Browse by channel</span>
@@ -444,14 +440,13 @@
 
     <section class="card toxin-panel" id="toxin-panel" aria-label="Toxin details" hidden></section>
 
+    <section class="card workspace-table-section" id="catalog-table" aria-label="Filterable data table">
     <div class="overview-section-header catalog-data-header">
       <div>
         <h3 class="overview-section-title">Browse the data</h3>
         <p class="overview-section-sub">Filter every complex and toxin, export the rows to CSV, or click a row to open it in the 3D Explorer.</p>
       </div>
     </div>
-
-    <section class="card workspace-table-section" id="catalog-table" aria-label="Filterable data table">
         <div class="table-controls">
           <div class="table-controls-top">
             <div class="tier-tabs" id="tier-tabs">
