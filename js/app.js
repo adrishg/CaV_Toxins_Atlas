@@ -2782,28 +2782,44 @@
     return Array.from(map.values());
   }
 
-  // Connectivity diagram: the sequence as a line, every Cys as a dot, and an arc joining each bridged pair.
-  // Dashed arcs are bridges that are by similarity only. A bridge number sits at the top of each arc.
+  // Connectivity diagram: the sequence as a line, every Cys as a dot, and a square bracket (up, across, down) joining
+  // each bridged pair, the way disulfide patterns are written in text. Brackets that would overlap sit on different
+  // levels, and where one crosses another it passes over it with a white edge. Dashed brackets are bridges that are
+  // by similarity only. A bridge number sits on the top of each bracket.
   function disulfideArcsSvg(len, bridges, dists) {
     if (!len || !bridges.length) return "";
-    const X0 = 16, X1 = 984;
+    const X0 = 16, X1 = 984, STEP = 24;
     const px = (n) => X0 + ((n - 0.5) / len) * (X1 - X0);
-    const ry = (b) => 16 + 76 * (Math.abs(b.b - b.a) / len);
-    const maxRy = Math.max(...bridges.map(ry));
-    const H = Math.ceil(maxRy + 52);
-    const base = H - 36;
+    // levels: the first level where this bracket's span does not meet one already placed
+    const order = bridges.map((b, i) => ({ i, lo: Math.min(b.a, b.b), hi: Math.max(b.a, b.b) })).sort((p, q) => p.lo - q.lo || q.hi - p.hi);
+    const ends = [];
+    const levelOf = new Map();
+    order.forEach((o) => {
+      let l = 0;
+      while (ends[l] !== undefined && ends[l] >= o.lo) l++;
+      ends[l] = o.hi;
+      levelOf.set(o.i, l);
+    });
+    const levels = ends.length;
+    const base = 40 + (levels - 1) * STEP;
+    const H = base + 36;
     const cys = new Set();
     bridges.forEach((b) => { cys.add(b.a); cys.add(b.b); });
-    const arcs = bridges
-      .map((b, i) => {
-        const x1 = px(Math.min(b.a, b.b)), x2 = px(Math.max(b.a, b.b));
-        const r = ry(b);
-        const d = dists && dists[i] ? " · " + dists[i] + " Å in the model" : "";
+    const arcs = order
+      .slice()
+      .sort((p, q) => levelOf.get(p.i) - levelOf.get(q.i)) // higher levels are drawn last, so they pass over the lower ones
+      .map((o) => {
+        const i = o.i, b = bridges[i];
+        const x1 = px(o.lo), x2 = px(o.hi);
+        const top = base - (22 + levelOf.get(i) * STEP);
+        const d = dists && dists[i] ? " \u00b7 " + dists[i] + " \u00c5 in the model" : "";
+        const path = "M" + x1.toFixed(1) + " " + base + " V" + top + " H" + x2.toFixed(1) + " V" + base;
         return (
-          '<g class="arc" data-br="' + (i + 1) + '"><title>' + "Bridge " + (i + 1) + ": C" + b.a + "–C" + b.b + (b.similarity ? " (by similarity)" : "") + d + "</title>" +
-          '<path d="M' + x1.toFixed(1) + " " + base + " A" + ((x2 - x1) / 2).toFixed(1) + " " + r.toFixed(1) + " 0 0 1 " + x2.toFixed(1) + " " + base + '" class="arc-line' + (b.similarity ? " is-sim" : "") + '"/>' +
-          '<circle cx="' + ((x1 + x2) / 2).toFixed(1) + '" cy="' + (base - r).toFixed(1) + '" r="8"/>' +
-          '<text x="' + ((x1 + x2) / 2).toFixed(1) + '" y="' + (base - r + 3.4).toFixed(1) + '" text-anchor="middle">' + (i + 1) + "</text></g>"
+          '<g class="arc" data-br="' + (i + 1) + '"><title>' + "Bridge " + (i + 1) + ": C" + b.a + "\u2013C" + b.b + (b.similarity ? " (by similarity)" : "") + d + "</title>" +
+          '<path d="' + path + '" class="arc-halo"/>' +
+          '<path d="' + path + '" class="arc-line' + (b.similarity ? " is-sim" : "") + '"/>' +
+          '<circle cx="' + ((x1 + x2) / 2).toFixed(1) + '" cy="' + top + '" r="8"/>' +
+          '<text x="' + ((x1 + x2) / 2).toFixed(1) + '" y="' + (top + 3.4).toFixed(1) + '" text-anchor="middle">' + (i + 1) + "</text></g>"
         );
       })
       .join("");

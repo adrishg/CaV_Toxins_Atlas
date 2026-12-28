@@ -3562,3 +3562,7 @@ kbd {
 @media (max-width: 640px) {
   :root { --page-pad: 16px; --card-pad: 18px 16px; --card-gap: 16px; }
 }
+
+/* Disulfide brackets: square, with a white edge so a bracket crossing another reads as passing over it */
+.ss-arcs-svg .arc-halo { fill: none; stroke: #fff; stroke-width: 6; stroke-linejoin: miter; stroke-linecap: butt; pointer-events: none; }
+.ss-arcs-svg .arc-line { stroke-linejoin: miter; stroke-linecap: butt; }
