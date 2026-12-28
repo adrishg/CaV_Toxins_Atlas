@@ -3764,7 +3764,6 @@ html { scroll-padding-top: 72px; }
 .fn-tick { font-size: 7.5px; fill: var(--ink-muted); }
 .fn-axis { font-size: 8px; font-weight: 600; fill: var(--ink-secondary); }
 .fn-best { stroke: #721f81; stroke-width: 0.8; stroke-dasharray: 1.5 2.2; }
-.fn-star { fill: #18181b; stroke: #fff; stroke-width: 0.8; }
 .fn-val { font-size: 7.5px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 2px; stroke-linejoin: round; }
 .funnel-note { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-muted); }
 
@@ -3815,3 +3814,17 @@ html { scroll-padding-top: 72px; }
 .bar-swatch { display: inline-block; flex: none; width: 11px; height: 11px; margin-right: 6px; border: 1px solid rgba(24, 24, 27, 0.55); border-radius: 50%; box-sizing: border-box; }
 .bar-group { stroke-width: 2.4; stroke-linecap: round; }
 .bar-glabel { font-size: 7.8px; font-weight: 700; fill: var(--ink); }
+
+/* Inspector: the funnel comes first and the six numbers behind it unfold with "Show data" */
+.metrics-grid[hidden], .metrics-toggle-row[hidden] { display: none; }
+.metrics-toggle-row { border-top: 1px solid var(--border-light); background: var(--bg-surface); }
+.metrics-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 16px; font: inherit; font-size: var(--t-note); font-weight: 600; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.metrics-toggle::after { content: ""; width: 7px; height: 7px; margin-right: 3px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 0.15s ease; }
+.metrics-toggle[aria-expanded="true"]::after { transform: rotate(-135deg) translateY(-2px); }
+.metrics-toggle:hover, .metrics-toggle:focus-visible { background: var(--bg-hover); outline: none; }
+.metrics-toggle-row + .metrics-grid { border-top: 1px solid var(--border-light); }
+/* the best decoy: a yellow star with a black outline, so it stands out from the dark purple dots */
+.fn-star { fill: #FFD21F; stroke: #18181b; stroke-width: 1.1; stroke-linejoin: round; }
+
+/* the funnel keeps a comfortable size when the inspector spans the whole page */
+#insp-funnel-plot { max-width: 540px; margin: 0 auto; }

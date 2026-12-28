@@ -2401,21 +2401,38 @@
     return "rgb(" + [0, 1, 2].map((j) => Math.round(c(a, j) + (c(b, j) - c(a, j)) * f)).join(",") + ")";
   }
 
+  // With a funnel the six numbers fold behind "Show data" (kept open or closed from pose to pose); without one they are all there is.
+  function setMetricsFolded(hasFunnel) {
+    const row = document.getElementById("metrics-toggle-row"), btn = document.getElementById("btn-metrics-toggle"), grid = document.getElementById("insp-metrics-grid");
+    if (!row || !btn || !grid) return;
+    row.hidden = !hasFunnel;
+    const open = !hasFunnel || Boolean(state.metricsOpen);
+    grid.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.textContent = open ? "Hide data" : "Show data";
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => { state.metricsOpen = !state.metricsOpen; setMetricsFolded(true); });
+    }
+  }
+
   async function renderFunnel(pose) {
     const sec = document.getElementById("insp-funnel"), host = document.getElementById("insp-funnel-plot");
     if (!sec || !host) return;
     state.funnelFor = pose ? pose.pose_id : null;
     sec.hidden = true;
     host.innerHTML = "";
-    if (!pose || pose.is_exp || pose.med10_I_sc == null) return;
+    const docked = Boolean(pose && !pose.is_exp && pose.med10_I_sc != null);
+    setMetricsFolded(docked);   // a docked pose is expected to have a funnel, so the numbers fold at once and the page does not jump
+    if (!docked) return;
     if (!state.funnels) state.funnels = new Map();
     let d = state.funnels.get(pose.pose_id);
     if (!d) {
       try {
         const resp = await fetch("data/funnels/" + encodeURIComponent(pose.pose_id) + ".json");
-        if (!resp.ok) return;
+        if (!resp.ok) { setMetricsFolded(false); return; }
         d = await resp.json();
-      } catch (err) { return; }
+      } catch (err) { setMetricsFolded(false); return; }
       state.funnels.set(pose.pose_id, d);
     }
     if (state.funnelFor !== pose.pose_id) return;   // another pose was opened while this one loaded
@@ -2449,14 +2466,14 @@
     d.top.forEach((i) => { out += '<circle cx="' + X(rms[i]).toFixed(1) + '" cy="' + Y(isc[i]).toFixed(1) + '" r="3.2" fill="' + funnelColor((tot[i] - tmin) / tspan) + '" stroke="#fff" stroke-width="0.8"/>'; });
     out += '<line class="fn-best" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(isc[star]) + '" y2="' + Y(isc[star]) + '"/></g>';
     const sx = X(rms[star]), sy = Y(isc[star]);
-    out += '<polygon class="fn-star" transform="translate(' + sx.toFixed(1) + " " + sy.toFixed(1) + ')" points="0,-5.6 1.6,-1.8 5.4,-1.7 2.5,0.8 3.4,4.6 0,2.4 -3.4,4.6 -2.5,0.8 -5.4,-1.7 -1.6,-1.8"/>';
+    out += '<polygon class="fn-star" transform="translate(' + sx.toFixed(1) + " " + sy.toFixed(1) + ') scale(1.45)" points="0,-5.6 1.6,-1.8 5.4,-1.7 2.5,0.8 3.4,4.6 0,2.4 -3.4,4.6 -2.5,0.8 -5.4,-1.7 -1.6,-1.8"/>';
     out += '<text class="fn-val" x="' + (W - R - 2) + '" y="' + (Y(isc[star]) - 3) + '" text-anchor="end">best: ' + formatNum(isc[star], 1) + " REU \u00b7 " + formatNum(rms[star], 2) + " \u00c5</text>";
     out += '<text class="fn-axis" x="' + (L + pw / 2) + '" y="' + (T + ph + 24) + '" text-anchor="middle">Interface RMSD (\u00c5)</text>' +
       '<text class="fn-axis" transform="translate(9 ' + (T + ph / 2) + ') rotate(-90)" text-anchor="middle">I<tspan baseline-shift="sub" font-size="6">sc</tspan> (REU)</text>';
     out += '<rect x="' + L + '" y="' + (H - 26) + '" width="' + pw + '" height="7" fill="url(#funnel-bar)" rx="1"/>' +
       '<text class="fn-tick" x="' + L + '" y="' + (H - 11) + '">best total score</text><text class="fn-tick" x="' + (W - R) + '" y="' + (H - 11) + '" text-anchor="end">95th percentile</text></svg>';
     host.innerHTML = out +
-      '<p class="funnel-note">Each dot is one FlexPepDock decoy (' + d.n.toLocaleString("en-US") + '), colored by its total score. The large dots are the ten best interface scores among the 10% of decoys with the lowest total score (ASBS); the star is the best of them and the dotted line marks its score.' +
+      '<p class="funnel-note">Each dot is one FlexPepDock decoy (' + d.n.toLocaleString("en-US") + '), colored by its total score. The large dots are the ten best interface scores among the 10% of decoys with the lowest total score (ASBS); the yellow star is the best of them and the dotted line marks its score.' +
       (outside ? " " + outside + " decoys fall outside the axes and are not drawn." : "") + "</p>";
   }
 
@@ -2464,6 +2481,7 @@
     if (!catItem) return;
     const fsec = document.getElementById("insp-funnel");
     if (fsec) { fsec.hidden = true; state.funnelFor = null; }
+    setMetricsFolded(false);
     document.getElementById("insp-swatch").style.background = "#969696";
     document.getElementById("insp-name").textContent = catItem.toxin_id + " · " + catItem.toxin_name;
     document.getElementById("insp-meta").innerHTML =
