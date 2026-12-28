@@ -342,6 +342,9 @@
     renderTaxonomyView();
     initGlobe();
     renderOverviewNumbers();
+    renderSelectivityExample();
+    renderToxinLanding();
+    renderSelectivityBenchmark();
     syncGlobe();
     document.querySelectorAll(".nav-tab[data-view]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-view") === state.view)); // Home starts active
     bindEvents();
@@ -3103,6 +3106,162 @@
       '<p class="tp-note">Each row is one modeled pose. Each cell scores, from 0 to 1, how well the residues that contact the toxin in that pose are conserved on the channel in the column. A superscript α2δ means the pose would clash with α2δ-1 on that channel. The outlined cell is the channel the pose was modeled on. This compares interfaces; it is not a measurement of selectivity, and the analysis is still being finished.</p>' +
       links
     );
+  }
+
+  // About: the worked example of the selectivity section. It reuses the Toxin page's matrix for one pose of one toxin.
+  async function renderSelectivityExample() {
+    const body = document.getElementById("sel-example-body");
+    if (!body || !state.atlas) return;
+    const EXAMPLE = { toxin: "T014", complex: "T014__Cav2.2__onetemplate", rank: 1 };
+    const pose = (state.atlas.poses || []).find((p) => p.complex_id === EXAMPLE.complex && p.cluster_rank === EXAMPLE.rank);
+    const sel = await loadSelectivity();
+    if (!pose || !sel || !sel.poses[EXAMPLE.complex + "|" + EXAMPLE.rank]) { const box = body.closest(".sel-example"); if (box) box.hidden = true; return; }
+    const grid = (selectivityHtml(sel, EXAMPLE.toxin, [pose]).match(/<div class="sel-wrap">[\s\S]*?<\/table><\/div>/) || [""])[0];
+    document.getElementById("sel-example-title").innerHTML = "Example: " + escapeHtml(shortToxinName(pose.toxin_name)) + " (" + escapeHtml(pose.toxin_id) + ") docked on " + CAV_LABEL(pose.channel);
+    body.innerHTML = grid;
+  }
+
+  // About: where one toxin lands on each channel: interface scores and a top view with one dot per pose.
+  async function renderToxinLanding() {
+    const box = document.getElementById("sel-land");
+    if (!box || !state.atlas) return;
+    let tv;
+    try { const resp = await fetch("data/top_view.json"); if (!resp.ok) return; tv = await resp.json(); } catch (err) { return; }
+    const byId = new Map((state.atlas.poses || []).map((p) => [p.pose_id, p]));
+    const order = (ch) => CHANNEL_ORDER.indexOf(ch);
+    const chName = (c) => c.replace(/^Cav/, "CaV");
+    const byToxin = new Map();
+    tv.poses.filter((p) => !p.exp && byId.has(p.id)).forEach((p) => {
+      const full = byId.get(p.id);
+      const rec = { id: p.id, t: p.t, name: p.n, ch: p.ch, rk: p.rk, site: p.site || "", x: p.x, y: p.y, isc: full.med10_I_sc, s2: Boolean(p.s2) };
+      if (!byToxin.has(p.t)) byToxin.set(p.t, []);
+      byToxin.get(p.t).push(rec);
+    });
+    byToxin.forEach((list) => list.sort((a, b) => order(a.ch) - order(b.ch) || a.rk - b.rk));
+    const toxins = [...byToxin.entries()].filter(([, l]) => new Set(l.map((q) => q.ch)).size > 1).map(([t, l]) => ({ id: t, name: l[0].name, list: l })).sort((a, b) => a.id.localeCompare(b.id));
+    if (!toxins.length) return;
+    const isVsd = (site) => /VSD/.test(site);
+    const select = document.getElementById("sel-land-select");
+    select.innerHTML = toxins.map((x) => '<option value="' + escapeHtml(x.id) + '">' + escapeHtml(x.id + " " + shortToxinName(x.name)) + " · " + new Set(x.list.map((q) => q.ch)).size + " channels</option>").join("");
+    // the toxins whose poses fall on different sites, VSD ones first, are the ones worth looking at
+    const moved = toxins
+      .map((x) => ({ x, sites: new Set(x.list.map((q) => q.site)).size, vsd: x.list.some((q) => isVsd(q.site)) }))
+      .filter((m) => m.sites > 1 && m.vsd)
+      .sort((a, b) => b.sites - a.sites || a.x.id.localeCompare(b.x.id)).slice(0, 6);
+    const chips = document.getElementById("sel-land-chips");
+    chips.innerHTML = '<span class="sel-land-chips-lead">Sites change:</span>' + moved.map((m) => '<button type="button" class="sel-land-chip" data-t="' + escapeHtml(m.x.id) + '">' + escapeHtml(m.x.id + " " + shortToxinName(m.x.name)) + "</button>").join("");
+
+    const NS = "http://www.w3.org/2000/svg", H = tv.half;
+    const mk = (name, attrs, parent) => { const n = document.createElementNS(NS, name); Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v)); if (parent) parent.appendChild(n); return n; };
+    const chShort = (ch) => ch.replace("Cav", "");
+
+    function draw(id) {
+      const x = toxins.find((q) => q.id === id) || toxins[0];
+      select.value = x.id;
+      chips.querySelectorAll(".sel-land-chip").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-t") === x.id ? "true" : "false"));
+      // what changed, in words
+      const bySite = new Map();
+      x.list.forEach((q) => { if (!bySite.has(q.site)) bySite.set(q.site, new Set()); bySite.get(q.site).add(q.ch); });
+      const parts = [...bySite.entries()].map(([site, chs]) => "<b>" + escapeHtml(site) + "</b> on " + formatCaVHtml([...chs].sort((a, b) => order(a) - order(b)).map(chName).join(", ")));
+      document.getElementById("sel-land-summary").innerHTML =
+        escapeHtml(shortToxinName(x.name)) + (bySite.size > 1 ? " lands on different sites: " : " lands on the same site everywhere: ") + parts.join("; ") + ".";
+
+      // interface score of every pose
+      const perChannel = new Map();
+      x.list.forEach((q) => perChannel.set(q.ch, (perChannel.get(q.ch) || 0) + 1));
+      const seen = new Map();
+      x.list.forEach((q) => { seen.set(q.ch, (seen.get(q.ch) || 0) + 1); q.nth = seen.get(q.ch); q.many = perChannel.get(q.ch) > 1; });
+      const scores = x.list.map((q) => (q.isc != null && !Number.isNaN(q.isc) ? Math.abs(q.isc) : 0));
+      const top = Math.max(1, ...scores);
+      document.getElementById("sel-land-plot").innerHTML =
+        '<div class="sel-bars" role="list">' +
+        x.list.map((q) => {
+          const has = q.isc != null && !Number.isNaN(q.isc);
+          return '<div class="sel-bar-row" role="listitem">' +
+            '<span class="sel-bar-name">' + formatCaVHtml(chName(q.ch)) + (q.many ? " <em>pose " + q.nth + "</em>" : "") + '</span>' +
+            '<span class="sel-bar-track">' + (has ? '<span class="sel-bar" style="width:' + (Math.abs(q.isc) / top * 100).toFixed(1) + "%;background:" + escapeHtml(tv.palette[q.ch] || "#71717a") + '"></span>' : '<span class="sel-bar-none">not docked yet</span>') + "</span>" +
+            '<span class="sel-bar-val">' + (has ? formatNum(q.isc, 1) : "") + "</span>" +
+            '<span class="sel-bar-site' + (isVsd(q.site) ? " is-vsd" : "") + '">' + escapeHtml(q.site) + "</span></div>";
+        }).join("") + "</div>" +
+        '<p class="sel-land-note">Interface score (I<sub>sc</sub>, Rosetta energy units): the more negative, the stronger the interface. It is a model score, not a measured binding energy.</p>';
+
+      // top view: the channel silhouette, one dot per pose
+      const svg = mk("svg", { viewBox: "-96 -94 192 192", role: "img", "aria-label": "Top view of the poses of " + shortToxinName(x.name) + " on each channel" });
+      const clip = mk("clipPath", { id: "sel-land-clip" }, mk("defs", {}, svg));
+      mk("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H }, clip);
+      const sil = mk("g", { class: "land-sil", "clip-path": "url(#sel-land-clip)" }, svg);
+      tv.silhouette.fills.forEach((f) => mk("path", { d: f.d, fill: f.fill, "fill-opacity": 0.82, "fill-rule": "evenodd" }, sil));
+      mk("path", { d: tv.silhouette.lines, class: "land-contour" }, sil);
+      const axes = mk("g", { class: "land-axes" }, svg);
+      mk("line", { x1: -H, y1: 0, x2: H, y2: 0 }, axes); mk("line", { x1: 0, y1: -H, x2: 0, y2: H }, axes);
+      mk("rect", { x: -H, y: -H, width: 2 * H, height: 2 * H, fill: "none" }, axes);
+      (tv.vsd || []).forEach((v) => { const r = Math.hypot(v.x, v.y) || 1; mk("text", { class: "land-vsd", x: (v.x / r) * 62, y: (v.y / r) * 62 + 1.5 }, svg).textContent = "VSD " + v.n; });
+      const dots = mk("g", { class: "land-dots" }, svg);
+      // each label sits beside its dot; when it would land on another label it moves to the other side, then up or down
+      const placed = [];
+      const labelAt = (q) => {
+        const side0 = q.x < 0 ? -1 : 1;
+        for (const dy of [0, 5.5, -5.5, 11, -11]) {
+          for (const side of [side0, -side0]) {
+            const x0 = side > 0 ? q.x + 6.5 : q.x - 14, y0 = q.y + dy - 3;
+            if (!placed.some((o) => x0 < o.x1 && x0 + 7.5 > o.x0 && y0 < o.y1 && y0 + 6 > o.y0)) { placed.push({ x0, x1: x0 + 7.5, y0, y1: y0 + 6 }); return { side, dy }; }
+          }
+        }
+        return { side: side0, dy: 0 };
+      };
+      x.list.forEach((q) => {
+        const g = mk("g", { transform: "translate(" + q.x + " " + q.y + ")" }, dots);
+        mk("title", {}, g).textContent = chName(q.ch) + " · " + q.site + (q.rk > 1 ? " · second pose" : "") + (q.isc != null && !Number.isNaN(q.isc) ? " · I_sc " + formatNum(q.isc, 1) : "");
+        if (isVsd(q.site)) mk("circle", { class: "land-ring", r: 7.2 }, g);
+        const color = tv.palette[q.ch] || "#71717a";
+        if (q.rk > 1) mk("polygon", { class: "land-mark", points: "0,-4.4 4,2.9 -4,2.9", fill: color }, g);
+        else mk("circle", { class: "land-mark", r: 3.6, fill: color }, g);
+        const lab = labelAt(q);
+        mk("text", { class: "land-label", x: lab.side < 0 ? -6.5 : 6.5, y: 1.4 + lab.dy, "text-anchor": lab.side < 0 ? "end" : "start" }, g).textContent = chShort(q.ch);
+      });
+      const map = document.getElementById("sel-land-map");
+      map.innerHTML = "";
+      map.appendChild(svg);
+      const legend = document.createElement("p");
+      legend.className = "sel-land-note";
+      legend.textContent = "\u25cf pose \u00b7 \u25b2 second pose \u00b7 dashed ring: on a voltage-sensing domain. Labels give the channel.";
+      map.appendChild(legend);
+    }
+    select.addEventListener("change", () => draw(select.value));
+    chips.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".sel-land-chip"); if (b) draw(b.getAttribute("data-t")); });
+    box.hidden = false;
+    draw(toxins.some((q) => q.id === "T095") ? "T095" : (moved[0] ? moved[0].x.id : toxins[0].id));
+  }
+
+  // About: how the estimate agrees with the literature. The numbers come from data/selectivity_benchmark.json.
+  async function renderSelectivityBenchmark() {
+    const box = document.getElementById("sel-bench"), body = document.getElementById("sel-bench-body");
+    if (!box || !body) return;
+    let b;
+    try { const resp = await fetch("data/selectivity_benchmark.json"); if (!resp.ok) return; b = await resp.json(); } catch (err) { return; }
+    const pct = (v) => Math.round(v * 100) + "%";
+    const LO = 0.4, HI = 1.0, at = (v) => ((v - LO) / (HI - LO)) * 100;
+    const marker = (v, label, cls) => '<span class="sel-mark ' + cls + '" style="left:' + at(v).toFixed(1) + '%"><i></i><b>' + v.toFixed(2) + "</b><em>" + escapeHtml(label) + "</em></span>";
+    const hits = Math.round(b.direction_accuracy * b.directional);
+    const dots = Array.from({ length: b.directional }, (_, i) => '<i class="' + (i < hits ? "is-hit" : "") + '"></i>').join("");
+    body.innerHTML =
+      '<div class="sel-bench-card">' +
+        "<h5>Ranking channels from the contacts alone</h5>" +
+        "<p>On " + (b.labeled_active + b.labeled_inactive) + " toxin&ndash;channel pairs with a curated label (" + b.labeled_active + " active, " + b.labeled_inactive + " inactive), the contact score separates them only weakly. A model refit on the same features, tested by leaving each toxin out, does no better than chance.</p>" +
+        '<div class="sel-scale" role="img" aria-label="Area under the curve: contact score ' + b.auc_score.toFixed(2) + ", refit model " + b.auc_refit.toFixed(2) + '. 0.5 is chance, 1.0 is perfect.">' +
+          '<span class="sel-chance" style="left:' + at(0.5).toFixed(1) + '%"></span>' +
+          marker(b.auc_score, "contact score", "is-top") + marker(b.auc_refit, "refit, one toxin left out", "is-bottom") +
+          '<span class="sel-end is-lo" style="left:' + at(0.5).toFixed(1) + '%">0.5 chance</span><span class="sel-end is-hi" style="left:100%">1.0 perfect</span>' +
+        "</div>" +
+        '<p class="sel-bench-note">Area under the ROC curve.</p>' +
+      "</div>" +
+      '<div class="sel-bench-card">' +
+        "<h5>Saying which of two channels a toxin prefers</h5>" +
+        "<p>For toxins modeled directly on two or more channels, the modeling evidence of each channel is compared (interface confidence, convergence, contacts kept, &alpha;<sub>2</sub>&delta; clash). The direction it points to agrees with the literature in <b>" + pct(b.direction_accuracy) + "</b> of the " + b.directional + " contrasts where the literature gives a clear direction.</p>" +
+        '<div class="sel-dots" role="img" aria-label="' + hits + " of " + b.directional + ' contrasts agree">' + dots + "</div>" +
+        '<p class="sel-bench-note">' + hits + " agree, " + (b.directional - hits) + " do not. Some negative controls are curated by hand.</p>" +
+      "</div>";
+    box.hidden = false;
   }
 
   // Hovering an arc, a Cys tile or a bridge chip highlights the same bridge everywhere in the container.

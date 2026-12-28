@@ -1,0 +1,10 @@
+{
+ "toxins": 60,
+ "labeled_active": 15,
+ "labeled_inactive": 10,
+ "auc_score": 0.607,
+ "auc_refit": 0.487,
+ "contrasts": 226,
+ "directional": 45,
+ "direction_accuracy": 0.733
+}
