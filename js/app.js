@@ -2948,13 +2948,23 @@
     return state.selectivity;
   }
 
-  // "C3-C22*; C17-C39*" -> unique bridges; a bridge is "by similarity" when it only ever appears with a star
+  // "C3-C22*; C17-C39*" -> unique bridges; a bridge is "by similarity" when it only ever appears with a star.
+  // Two curated notations count the Cys in order and give the residue numbers beside it, and the residue numbers are the
+  // ones to draw: "C1-C3 (positions C2-C8)" is a bridge between residues 2 and 8, and "C1-C4, C2-C5 (positions: C2, C9, C18, C19)"
+  // joins the 1st with the 4th and the 2nd with the 3rd of the listed residues.
   function parseBridges(raw) {
     const map = new Map();
-    String(raw || "").replace(/C(\d+)\s*[-–]\s*C(\d+)(\*?)/g, (m, a, b, star) => {
-      const key = a + "-" + b;
-      const cur = map.get(key);
+    const add = (a, b, star) => {
+      const key = a + "-" + b, cur = map.get(key);
       map.set(key, { a: +a, b: +b, similarity: cur ? cur.similarity && !!star : !!star });
+    };
+    let text = String(raw || "");
+    text = text.replace(/C\d+\s*[-\u2013]\s*C\d+(\*?)\s*\(positions:?\s*C(\d+)\s*[-\u2013]\s*C(\d+)\)/g, (m, star, a, b) => { add(a, b, star); return " "; });
+    const list = text.match(/\(positions:\s*((?:C\d+\s*,?\s*)+)\)/);
+    const pos = list ? (list[1].match(/C(\d+)/g) || []).map((c) => +c.slice(1)) : null;
+    text.replace(/C(\d+)\s*[-\u2013]\s*C(\d+)(\*?)/g, (m, a, b, star) => {
+      if (!pos) add(a, b, star);
+      else if (pos[a - 1] && pos[b - 1]) add(pos[a - 1], pos[b - 1], star);
       return m;
     });
     return Array.from(map.values());
@@ -2981,6 +2991,20 @@
     const levels = ends.length;
     const base = 40 + (levels - 1) * STEP;
     const H = base + 36;
+    // The number sits on the top line, as near the middle as it can be while clear of the legs of the brackets above it
+    // (a leg of a higher bracket runs through this line) and of the corners of its own bracket.
+    const badgeX = (i, x1, x2) => {
+      const legs = [];
+      bridges.forEach((c, j) => { if (j !== i && levelOf.get(j) > levelOf.get(i)) legs.push(px(Math.min(c.a, c.b)), px(Math.max(c.a, c.b))); });
+      const CLEAR = 11.5, mid = (x1 + x2) / 2;
+      let best = mid, bestScore = -1;
+      for (let x = x1 + 11; x <= x2 - 11; x += 2) {
+        const clear = Math.min(CLEAR, ...legs.map((l) => Math.abs(x - l)));
+        const score = clear >= CLEAR ? 1000 - Math.abs(x - mid) : clear;
+        if (score > bestScore) { bestScore = score; best = x; }
+      }
+      return best;
+    };
     const cys = new Set();
     bridges.forEach((b) => { cys.add(b.a); cys.add(b.b); });
     const arcs = order
@@ -2990,14 +3014,15 @@
         const i = o.i, b = bridges[i];
         const x1 = px(o.lo), x2 = px(o.hi);
         const top = base - (22 + levelOf.get(i) * STEP);
+        const bx = badgeX(i, x1, x2);
         const d = dists && dists[i] ? " \u00b7 " + dists[i] + " \u00c5 in the model" : "";
         const path = "M" + x1.toFixed(1) + " " + base + " V" + top + " H" + x2.toFixed(1) + " V" + base;
         return (
           '<g class="arc" data-br="' + (i + 1) + '"><title>' + "Bridge " + (i + 1) + ": C" + b.a + "\u2013C" + b.b + (b.similarity ? " (by similarity)" : "") + d + "</title>" +
           '<path d="' + path + '" class="arc-halo"/>' +
           '<path d="' + path + '" class="arc-line' + (b.similarity ? " is-sim" : "") + '"/>' +
-          '<circle cx="' + ((x1 + x2) / 2).toFixed(1) + '" cy="' + top + '" r="8"/>' +
-          '<text x="' + ((x1 + x2) / 2).toFixed(1) + '" y="' + (top + 3.4).toFixed(1) + '" text-anchor="middle">' + (i + 1) + "</text></g>"
+          '<circle cx="' + bx.toFixed(1) + '" cy="' + top + '" r="8"/>' +
+          '<text x="' + bx.toFixed(1) + '" y="' + (top + 3.4).toFixed(1) + '" text-anchor="middle">' + (i + 1) + "</text></g>"
         );
       })
       .join("");
