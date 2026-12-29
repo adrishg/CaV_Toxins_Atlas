@@ -2934,9 +2934,9 @@ kbd {
   cursor: pointer;
 }
 .pipe-btn:hover { background: var(--bg-hover); }
-.pipe-btn-soon { gap: 6px; border-style: dashed; color: var(--ink-muted); font-weight: 500; cursor: default; }
+.pipe-btn-soon { gap: 5px; height: 24px; padding: 0 9px; border-style: dashed; border-radius: 999px; font-size: 12px; color: var(--ink-muted); font-weight: 500; cursor: default; }
 .pipe-btn-soon:hover { background: var(--bg-surface); }
-.pipe-btn-soon .ico { width: 15px; height: 14px; opacity: 0.6; }
+.pipe-btn-soon .ico { width: 13px; height: 12px; opacity: 0.6; }
 .pipe-btn-primary { background: var(--ink); border-color: var(--ink); color: #fff; }
 .pipe-btn-primary:hover { background: #333; }
 .pipeline-scrollhint { display: none; margin: 8px 0 0; font-size: 12px; color: var(--ink-muted); }
@@ -3638,7 +3638,38 @@ html { scroll-padding-top: 72px; }
 .sel-details { margin: 6px 0 4px; font-size: 13px; color: var(--ink-secondary); }
 .sel-details summary { cursor: pointer; font-weight: 600; color: var(--ink); }
 .sel-details p { margin: 8px 0 0; max-width: 78ch; line-height: 1.6; }
-.sel-example { margin: 18px 0 6px; padding: 14px 16px 16px; border: 1px solid var(--border-light); border-radius: var(--radius-md); }
+.sel-stories { margin: 18px 0 6px; padding: 14px 16px 16px; border: 1px solid var(--border-light); border-radius: var(--radius-md); }
+.sel-stories[hidden] { display: none; }
+.sel-stories-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.sel-stories-head .sel-example-title { margin: 0; }
+.sel-stories-head .sel-view { margin-bottom: 0; }
+/* all three cases share one grid cell: the box is as tall as the tallest, so switching does not move the page */
+.sel-story-panels { display: grid; }
+.sel-story { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 8px 28px; align-items: start; }
+.sel-story:not(.is-on) { visibility: hidden; pointer-events: none; }
+.sel-story-id { display: flex; align-items: center; gap: 7px; margin: 0 0 2px; font-size: 12.5px; color: var(--ink); }
+.sel-story-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; }
+.sel-story-text h5 { margin: 4px 0 6px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.sel-story-text p:not(.sel-story-id) { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--ink-secondary); }
+.sel-story-text .pipe-btn { margin-top: 4px; }
+.sel-story-table { min-width: 0; }
+.sel-story-table .sel-grid { border-spacing: 2px; font-size: 12px; }
+.sel-story-table .sel-grid tbody th { padding: 4px 6px; white-space: normal; min-width: 92px; max-width: 124px; line-height: 1.25; }
+.sel-story-table .sel-grid thead th { padding: 4px 0; font-size: 11px; }
+.sel-story-table .sel-cell { min-width: 0; }
+.sel-story-table .sel-cell { padding: 6px 2px; }
+.sel-story-table .sel-caption { margin-top: 8px; }
+@media (max-width: 1180px) { .sel-story { grid-template-columns: minmax(0, 1fr); } }
+.sel-bench-sum { margin-left: 4px; font-weight: 400; color: var(--ink-muted); }
+.sel-bench > .sel-bench-grid { margin-top: 12px; }
+/* the one-row score strip inside the "Selectivity profile" step card */
+.pipeline-card-strip { min-height: 78px; margin: 0 0 12px; }
+.sel-strip { display: flex; gap: 2px; }
+.sel-strip-col { display: flex; flex: 1 1 0; flex-direction: column; gap: 2px; min-width: 0; text-align: center; }
+.sel-strip-col i { font-size: 10px; font-style: normal; color: var(--ink-muted); }
+.sel-strip-cell { padding: 5px 0; font-size: 9.5px; font-weight: 500; font-variant-numeric: tabular-nums; border-radius: 3px; cursor: help; }
+.sel-strip-cell.is-ref { outline: 2px solid var(--ink); outline-offset: -2px; }
+.sel-strip-cap { margin: 6px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-muted); }
 .sel-example-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
 .sel-caption { margin: 8px 0 0; max-width: 78ch; font-size: 12.5px; line-height: 1.55; color: var(--ink-muted); }
 .sel-caveats { margin: 16px 0 8px; padding-left: 18px; max-width: 86ch; font-size: 13px; line-height: 1.6; color: var(--ink-secondary); }
@@ -3654,7 +3685,7 @@ html { scroll-padding-top: 72px; }
 @media (max-width: 760px) { .sel-fig-stage { min-width: 880px; } }
 
 /* About: how the estimate agrees with the literature */
-.sel-bench { margin: 14px 0 6px; padding: 14px 16px 16px; border: 1px solid var(--border-light); border-radius: var(--radius-md); }
+.sel-bench { margin: 14px 0 6px; padding: 10px 16px 12px; border: 1px solid var(--border-light); border-radius: var(--radius-md); }
 .sel-bench[hidden] { display: none; }
 .sel-bench-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 4px; }
 .sel-bench-card h5 { margin: 0 0 6px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
@@ -3793,14 +3824,13 @@ html { scroll-padding-top: 72px; }
 .bar-group { stroke-width: 2.4; stroke-linecap: round; }
 .bar-glabel { font-size: 7.8px; font-weight: 700; fill: var(--ink); }
 
-/* Inspector: the funnel comes first and the six numbers behind it unfold with "Show data" */
-.metrics-grid[hidden], .metrics-toggle-row[hidden] { display: none; }
-.metrics-toggle-row { border-top: 1px solid var(--border-light); background: var(--bg-surface); }
-.metrics-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 16px; font: inherit; font-size: var(--t-note); font-weight: 600; color: var(--ink); background: none; border: 0; cursor: pointer; }
-.metrics-toggle::after { content: ""; width: 7px; height: 7px; margin-right: 3px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 0.15s ease; }
-.metrics-toggle[aria-expanded="true"]::after { transform: rotate(-135deg) translateY(-2px); }
-.metrics-toggle:hover, .metrics-toggle:focus-visible { background: var(--bg-hover); outline: none; }
-.metrics-toggle-row + .metrics-grid { border-top: 1px solid var(--border-light); }
+/* Inspector: the six numbers always show; the decoy plot under them unfolds with "Show docking data" */
+.funnel-toggle-row[hidden] { display: none; }
+.funnel-toggle-row { border-top: 1px solid var(--border-light); background: var(--bg-surface); }
+.funnel-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 16px; font: inherit; font-size: var(--t-note); font-weight: 600; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.funnel-toggle::after { content: ""; width: 7px; height: 7px; margin-right: 3px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 0.15s ease; }
+.funnel-toggle[aria-expanded="true"]::after { transform: rotate(-135deg) translateY(-2px); }
+.funnel-toggle:hover, .funnel-toggle:focus-visible { background: var(--bg-hover); outline: none; }
 /* the best decoy: a yellow star with a black outline, so it stands out from the dark purple dots */
 .fn-star { fill: #FFD21F; stroke: #18181b; stroke-width: 1.1; stroke-linejoin: round; }
 

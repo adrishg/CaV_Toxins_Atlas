@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229zzh" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229zzo" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -205,27 +205,24 @@
         <p>The calls are read together with the direct comparison of the poses of the same toxin on several channels: a toxin can keep the same site or switch site (about 45&nbsp;&Aring; apart in the figure), and the calls alone do not show that.</p>
       </details>
 
-      <div class="sel-example">
-        <h4 class="sel-example-title" id="sel-example-title">Example</h4>
-        <div id="sel-example-body"><p class="tp-muted">Loading the example&hellip;</p></div>
-        <p class="sel-caption">Each square is one channel. Darker means the contact residues are better conserved there; the outlined square is the channel the pose was modeled on. The last row gives the activity reported in the literature, where it is curated.</p>
+      <div class="sel-stories" id="sel-stories" hidden>
+        <div class="sel-stories-head">
+          <h4 class="sel-example-title">Three worked cases</h4>
+          <div class="sel-view" role="group" aria-label="Choose a case" id="sel-story-tabs"></div>
+        </div>
+        <div class="sel-story-panels" id="sel-story-body"></div>
       </div>
 
-      <div class="sel-bench" id="sel-bench" hidden>
-        <h4 class="sel-example-title">Checked against the literature <span class="tp-tag">preliminary</span></h4>
+      <details class="sel-details sel-bench" id="sel-bench" hidden>
+        <summary>How well does it agree with the literature? <span class="tp-tag">preliminary</span> <span class="sel-bench-sum" id="sel-bench-sum"></span></summary>
         <div class="sel-bench-grid" id="sel-bench-body"></div>
-      </div>
+      </details>
 
       <ul class="sel-caveats">
         <li><b>It assumes the toxin binds the same way on every channel.</b> The score asks whether the contacts could be kept, not whether the toxin binds.</li>
         <li><b>Each pose is a hypothesis.</b> Different poses of one toxin on one channel can give different calls, so every row of the table is tied to its pose.</li>
-        <li><b>It is not a calibrated predictor.</b> The check above uses a small set of curated activity, so its numbers will move as complexes are added.</li>
       </ul>
-      <p class="tp-links">
-        <a href="https://github.com/adrishg/CaV_toxins/blob/main/notebooks/08_cross_channel_selectivity_dashboard.ipynb" target="_blank" rel="noopener">Cross-channel selectivity notebook (draft)</a>
-        &middot; <a href="https://github.com/adrishg/CaV_toxins/blob/main/notebooks/09_same_toxin_across_channels.ipynb" target="_blank" rel="noopener">Same toxin across channels notebook</a>
-        &middot; Each toxin's own page in the Explorer has the full table, the interface score of every pose and a top and side view of where it lands.
-      </p>
+      <p class="tp-links">Each toxin&rsquo;s own page in the Explorer has the full table, the interface score of every pose and a top and side view of where it lands.</p>
     </section>
 
     <section class="card overview-closing" aria-label="Paper, code and data">
@@ -377,19 +374,6 @@
           </div>
 
           <div class="inspector-scroll-body">
-            <!-- FlexPepDock funnel: one dot per decoy, from data/funnels/<pose_id>.json (docked poses only) -->
-            <div class="inspector-section funnel-section" id="insp-funnel" hidden>
-              <div class="section-header">
-                <h3 class="section-title">FlexPepDock funnel</h3>
-              </div>
-              <div id="insp-funnel-plot"></div>
-            </div>
-
-            <!-- The numbers behind the plot stay folded until asked for -->
-            <div class="metrics-toggle-row" id="metrics-toggle-row" hidden>
-              <button type="button" class="metrics-toggle" id="btn-metrics-toggle" aria-expanded="false" aria-controls="insp-metrics-grid">Show data</button>
-            </div>
-
             <!-- Quantitative Metrics Grid -->
             <div class="metrics-grid" id="insp-metrics-grid">
               <div class="metric-box">
@@ -422,6 +406,18 @@
                 <div class="metric-value" id="m-minz">--</div>
                 <div class="metric-note" id="m-minz-note">bilayer = ±15.0 Å</div>
               </div>
+            </div>
+
+            <div class="funnel-toggle-row" id="funnel-toggle-row" hidden>
+              <button type="button" class="funnel-toggle" id="btn-funnel-toggle" aria-expanded="false" aria-controls="insp-funnel">Show docking data</button>
+            </div>
+
+            <!-- FlexPepDock funnel: one dot per decoy, from data/funnels/<pose_id>.json (docked poses only) -->
+            <div class="inspector-section funnel-section" id="insp-funnel" hidden>
+              <div class="section-header">
+                <h3 class="section-title">FlexPepDock funnel</h3>
+              </div>
+              <div id="insp-funnel-plot"></div>
             </div>
 
             <!-- Mature Sequence, Disulfides, PTMs & Paratope Map -->
@@ -617,6 +613,6 @@
 
   <script src="js/soft_look.js?v=20261228g"></script>
   <script src="js/globe.js?v=20261229p"></script>
-  <script src="js/app.js?v=20261229zzf"></script>
+  <script src="js/app.js?v=20261229zzj"></script>
 </body>
 </html>

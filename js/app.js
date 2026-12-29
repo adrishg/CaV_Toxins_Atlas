@@ -342,7 +342,7 @@
     renderTaxonomyView();
     initGlobe();
     renderOverviewNumbers();
-    renderSelectivityExample();
+    renderSelectivityStories();
     renderSelectivityBenchmark();
     syncGlobe();
     document.querySelectorAll(".nav-tab[data-view]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-view") === state.view)); // Home starts active
@@ -2401,18 +2401,17 @@
     return "rgb(" + [0, 1, 2].map((j) => Math.round(c(a, j) + (c(b, j) - c(a, j)) * f)).join(",") + ")";
   }
 
-  // With a funnel the six numbers fold behind "Show data" (kept open or closed from pose to pose); without one they are all there is.
-  function setMetricsFolded(hasFunnel) {
-    const row = document.getElementById("metrics-toggle-row"), btn = document.getElementById("btn-metrics-toggle"), grid = document.getElementById("insp-metrics-grid");
-    if (!row || !btn || !grid) return;
-    row.hidden = !hasFunnel;
-    const open = !hasFunnel || Boolean(state.metricsOpen);
-    grid.hidden = !open;
+  // The six numbers are the summary and always show. The decoy plot behind them unfolds with "Show docking data" (open or closed is kept from pose to pose).
+  function setFunnelToggle(visible) {
+    const row = document.getElementById("funnel-toggle-row"), btn = document.getElementById("btn-funnel-toggle");
+    if (!row || !btn) return;
+    row.hidden = !visible;
+    const open = Boolean(state.funnelOpen);
     btn.setAttribute("aria-expanded", open ? "true" : "false");
-    btn.textContent = open ? "Hide data" : "Show data";
+    btn.textContent = open ? "Hide docking data" : "Show docking data";
     if (!btn.dataset.bound) {
       btn.dataset.bound = "1";
-      btn.addEventListener("click", () => { state.metricsOpen = !state.metricsOpen; setMetricsFolded(true); });
+      btn.addEventListener("click", () => { state.funnelOpen = !state.funnelOpen; renderFunnel(state.funnelPose); });
     }
   }
 
@@ -2420,19 +2419,20 @@
     const sec = document.getElementById("insp-funnel"), host = document.getElementById("insp-funnel-plot");
     if (!sec || !host) return;
     state.funnelFor = pose ? pose.pose_id : null;
+    state.funnelPose = pose || null;
     sec.hidden = true;
     host.innerHTML = "";
     const docked = Boolean(pose && !pose.is_exp && pose.med10_I_sc != null);
-    setMetricsFolded(docked);   // a docked pose is expected to have a funnel, so the numbers fold at once and the page does not jump
-    if (!docked) return;
+    setFunnelToggle(docked);
+    if (!docked || !state.funnelOpen) return;   // the file is only fetched when the plot is asked for
     if (!state.funnels) state.funnels = new Map();
     let d = state.funnels.get(pose.pose_id);
     if (!d) {
       try {
         const resp = await fetch("data/funnels/" + encodeURIComponent(pose.pose_id) + ".json");
-        if (!resp.ok) { setMetricsFolded(false); return; }
+        if (!resp.ok) { setFunnelToggle(false); return; }
         d = await resp.json();
-      } catch (err) { setMetricsFolded(false); return; }
+      } catch (err) { setFunnelToggle(false); return; }
       state.funnels.set(pose.pose_id, d);
     }
     if (state.funnelFor !== pose.pose_id) return;   // another pose was opened while this one loaded
@@ -2480,8 +2480,8 @@
   function renderUnconvergedInspector(catItem) {
     if (!catItem) return;
     const fsec = document.getElementById("insp-funnel");
-    if (fsec) { fsec.hidden = true; state.funnelFor = null; }
-    setMetricsFolded(false);
+    if (fsec) { fsec.hidden = true; state.funnelFor = null; state.funnelPose = null; }
+    setFunnelToggle(false);
     document.getElementById("insp-swatch").style.background = "#969696";
     document.getElementById("insp-name").textContent = catItem.toxin_id + " · " + catItem.toxin_name;
     document.getElementById("insp-meta").innerHTML =
@@ -3222,17 +3222,91 @@
     );
   }
 
-  // About: the worked example of the selectivity section. It reuses the Toxin page's matrix for one pose of one toxin.
-  async function renderSelectivityExample() {
-    const body = document.getElementById("sel-example-body");
-    if (!body || !state.atlas) return;
-    const EXAMPLE = { toxin: "T014", complex: "T014__Cav2.2__onetemplate", rank: 1 };
-    const pose = (state.atlas.poses || []).find((p) => p.complex_id === EXAMPLE.complex && p.cluster_rank === EXAMPLE.rank);
+  // The ten-channel score matrix for a few poses of one toxin, as the Toxin page draws it (without its notes and links).
+  function selGridHtml(sel, toxinId, poses) {
+    return (selectivityHtml(sel, toxinId, poses).match(/<div class="sel-wrap">[\s\S]*?<\/table><\/div>/) || [""])[0];
+  }
+
+  // About: three worked cases of the selectivity screen, one at a time. Each reuses the matrix of a few poses of one toxin; the numbers
+  // in the sentences are read from the data, so they stay true when poses are added. All three panels share one grid cell, so the
+  // box keeps the height of the tallest and switching does not move the page.
+  const SEL_STORIES = [
+    { tab: "Same site", toxin: "T087", picks: [["Cav3.1", 1], ["Cav3.2", 1], ["Cav3.3", 1]], title: "One site on three channels",
+      lead: (c) => c.name + " was modeled directly on three T-type channels and its poses sit in the same place, " + c.sites + ".",
+      read: (c) => {
+        const tt = ["Cav3.1", "Cav3.2", "Cav3.3"], mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+        const near = c.rows.flatMap((r) => tt.filter((ch) => ch !== r.channel).map((ch) => c.val(r, ch)));
+        const far = c.rows.flatMap((r) => CHANNEL_ORDER.filter((ch) => !tt.includes(ch)).map((ch) => c.val(r, ch)));
+        return "Averaged over the rows, the other T-type channels score " + mean(near).toFixed(2) + " and the CaV1 and CaV2 channels " + mean(far).toFixed(2) + ". The contact residues are more conserved within the family.";
+      } },
+    { tab: "Different sites", toxin: "T095", picks: [["Cav1.3", 1], ["Cav3.1", 1], ["Cav3.3", 1]], title: "Different sites on different channels",
+      lead: (c) => c.name + " was modeled directly on " + c.nChannels + " channels and its poses fall on " + c.nSites + " different sites (" + c.sites + ").",
+      read: (c) => "The pose on " + CAV_LABEL(c.rows[0].channel) + " scores " + CAV_LABEL("Cav3.1") + " at " + c.val(c.rows[0], "Cav3.1").toFixed(2) + " and " + CAV_LABEL("Cav3.2") + " at " + c.val(c.rows[0], "Cav3.2").toFixed(2) +
+        ", although the curated literature reports activity on both. Rows from different sites are not comparable: a pose on a channel where the toxin may not act says little about the others." },
+    { tab: "Close paralogs", toxin: "T106", picks: [["Cav3.3", 1], ["Cav3.1", 1]], title: "A preference the contacts do not explain",
+      lead: (c) => c.name + " is reported to prefer " + CAV_LABEL("Cav3.3") + " over " + CAV_LABEL("Cav3.1") + (c.note ? " (curated note: \u201c" + escapeHtml(c.note) + "\u201d)" : "") + ".",
+      read: (c) => "On the " + CAV_LABEL("Cav3.3") + " pose, " + CAV_LABEL("Cav3.1") + " scores " + c.val(c.rows[0], "Cav3.1").toFixed(2) + "; on the " + CAV_LABEL("Cav3.1") + " pose, " + CAV_LABEL("Cav3.3") + " scores " + c.val(c.rows[1], "Cav3.3").toFixed(2) +
+        ". Both channels score high, so the contact score does not explain the preference." },
+  ];
+
+  async function renderSelectivityStories() {
+    const box = document.getElementById("sel-stories"), tabs = document.getElementById("sel-story-tabs"), body = document.getElementById("sel-story-body");
+    if (!box || !tabs || !body || !state.atlas) return;
     const sel = await loadSelectivity();
-    if (!pose || !sel || !sel.poses[EXAMPLE.complex + "|" + EXAMPLE.rank]) { const box = body.closest(".sel-example"); if (box) box.hidden = true; return; }
-    const grid = (selectivityHtml(sel, EXAMPLE.toxin, [pose]).match(/<div class="sel-wrap">[\s\S]*?<\/table><\/div>/) || [""])[0];
-    document.getElementById("sel-example-title").innerHTML = "Example: " + escapeHtml(shortToxinName(pose.toxin_name)) + " (" + escapeHtml(pose.toxin_id) + ") docked on " + CAV_LABEL(pose.channel);
-    body.innerHTML = grid;
+    const poses = state.atlas.poses || [];
+    const pick = (tox, ch, rk) => poses.find((p) => p.toxin_id === tox && p.channel === ch && p.cluster_rank === rk && sel.poses[p.complex_id + "|" + p.cluster_rank]);
+    const val = (p, ch) => { const c = sel.poses[p.complex_id + "|" + p.cluster_rank].row[ch]; return c ? c[0] : 0; };
+    const cases = SEL_STORIES.map((st) => {
+      const rows = st.picks.map(([ch, rk]) => pick(st.toxin, ch, rk));
+      if (rows.some((r) => !r)) return null;
+      const mine = poses.filter((p) => p.toxin_id === st.toxin && p.cluster_rank === 1);
+      const sites = [...new Set(mine.map((p) => p.site_label).filter(Boolean))];
+      const lit = (sel.lit || {})[st.toxin] || {};
+      const c = { name: escapeHtml(shortToxinName(rows[0].toxin_name)), rows, val, nChannels: new Set(mine.map((p) => p.channel)).size, nSites: sites.length,
+        sites: escapeHtml(sites.join(", ")), note: (lit["Cav3.3"] || [])[1] || "" };
+      return { st, c, hex: rows[0].hex_code || "#71717a" };
+    }).filter(Boolean);
+    if (!cases.length) return;
+    body.innerHTML = cases.map(({ st, c, hex }, i) =>
+      '<div class="sel-story' + (i === 0 ? " is-on" : "") + '" data-story="' + i + '"' + (i === 0 ? "" : " inert") + ">" +
+        '<div class="sel-story-text">' +
+          '<p class="sel-story-id"><span class="sel-story-dot" style="background:' + escapeHtml(hex) + '"></span><b>' + escapeHtml(st.toxin) + "</b> &middot; " + c.name + "</p>" +
+          "<h5>" + escapeHtml(st.title) + "</h5><p>" + st.lead(c) + "</p><p>" + st.read(c) + "</p>" +
+          '<button type="button" class="pipe-btn pipe-btn-primary" data-toxin="' + escapeHtml(st.toxin) + '">Open ' + c.name + " in the Explorer</button>" +
+        "</div>" +
+        '<div class="sel-story-table">' + selGridHtml(sel, st.toxin, c.rows) +
+          '<p class="sel-caption">Each row is one modeled pose and the outlined square is the channel it was modeled on. Darker means the contact residues are better conserved on that channel. The last row is the activity reported in the literature, where it is curated.</p></div>' +
+      "</div>").join("");
+    tabs.innerHTML = cases.map(({ st }, i) => '<button type="button" class="sel-view-btn" data-story="' + i + '" aria-pressed="' + (i === 0) + '">' + escapeHtml(st.tab) + "</button>").join("");
+    const show = (n) => {
+      tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute("data-story") === String(n))));
+      body.querySelectorAll(".sel-story").forEach((el) => { const on = el.getAttribute("data-story") === String(n); el.classList.toggle("is-on", on); el.toggleAttribute("inert", !on); });
+    };
+    tabs.addEventListener("click", (e) => { const b = e.target.closest("button[data-story]"); if (b) show(b.getAttribute("data-story")); });
+    body.addEventListener("click", (e) => { const b = e.target.closest("button[data-toxin]"); if (b) window.location.hash = "#toxin=" + b.getAttribute("data-toxin"); });
+    box.hidden = false;
+  }
+
+  // A one-row strip of the ten channel scores for one pose, small enough for a step card.
+  async function selStripHtml(complex, rank) {
+    const sel = await loadSelectivity();
+    const rec = sel.poses[complex + "|" + rank];
+    const pose = (state.atlas && state.atlas.poses || []).find((p) => p.complex_id === complex && p.cluster_rank === rank);
+    if (!rec || !pose) return "";
+    const chans = sel.channels && sel.channels.length ? sel.channels : CHANNEL_ORDER;
+    const cells = chans.map((ch) => {
+      const c = rec.row[ch];
+      if (!c) return "";
+      const [chem, mapped, blocked, call] = c, a = 0.06 + 0.8 * chem;
+      const tip = (sel.calls[call] || "") + " \u00b7 contact chemistry " + chem.toFixed(2) + " \u00b7 " + Math.round(mapped * 100) + "% of contacts mapped" + (blocked ? " \u00b7 alpha2delta would clash" : "");
+      return '<span class="sel-strip-col"><i>' + ch.replace("Cav", "") + '</i><b class="sel-strip-cell' + (call === 0 ? " is-ref" : "") + '" style="background-color:rgba(114,31,129,' + a.toFixed(2) + ");color:" + (a > 0.5 ? "#fff" : "#27272a") + '" title="' + escapeHtml(tip) + '">' + chem.toFixed(2) + "</b></span>";
+    }).join("");
+    const LIT = { active: "active", partial: "weak", inactive: "inactive", reported: "reported" };
+    const lit = (sel.lit || {})[rec.t] || {};
+    const said = chans.filter((ch) => lit[ch] && LIT[lit[ch][0]]).map((ch) => CAV_LABEL(ch) + " " + LIT[lit[ch][0]]);
+    return '<div class="sel-strip">' + cells + "</div>" +
+      '<p class="sel-strip-cap"><b>' + escapeHtml(pose.toxin_id) + " &middot; " + escapeHtml(shortToxinName(pose.toxin_name)) + "</b> modeled on " + CAV_LABEL(pose.channel) +
+      ". Darker means the contact residues are better conserved; the outlined square is the channel it was modeled on." + (said.length ? " Literature: " + said.join(", ") + "." : "") + "</p>";
   }
 
   // Toxin page: where one toxin lands on each channel. Left, the interface score (I_sc, Rosetta units) of every pose as bars
@@ -3432,10 +3506,10 @@
     body.innerHTML =
       '<div class="sel-bench-card">' +
         "<h5>Ranking channels from the contacts alone</h5>" +
-        "<p>On " + (b.labeled_active + b.labeled_inactive) + " toxin&ndash;channel pairs with a curated label (" + b.labeled_active + " active, " + b.labeled_inactive + " inactive), the contact score separates them only weakly. A model refit on the same features, tested by leaving each toxin out, does no better than chance.</p>" +
+        "<p>On " + (b.labeled_active + b.labeled_inactive) + " toxin&ndash;channel pairs with a curated label (" + b.labeled_active + " active, " + b.labeled_inactive + " inactive), the contact score separates them only weakly. A model refit on the same features, tested on toxins it has not seen, does no better than chance.</p>" +
         '<div class="sel-scale" role="img" aria-label="Area under the curve: contact score ' + b.auc_score.toFixed(2) + ", refit model " + b.auc_refit.toFixed(2) + '. 0.5 is chance, 1.0 is perfect.">' +
           '<span class="sel-chance" style="left:' + at(0.5).toFixed(1) + '%"></span>' +
-          marker(b.auc_score, "contact score", "is-top") + marker(b.auc_refit, "refit, one toxin left out", "is-bottom") +
+          marker(b.auc_score, "contact score", "is-top") + marker(b.auc_refit, "refit, unseen toxins", "is-bottom") +
           '<span class="sel-end is-lo" style="left:' + at(0.5).toFixed(1) + '%">0.5 chance</span><span class="sel-end is-hi" style="left:100%">1.0 perfect</span>' +
         "</div>" +
         '<p class="sel-bench-note">Area under the ROC curve.</p>' +
@@ -3446,6 +3520,8 @@
         '<div class="sel-dots" role="img" aria-label="' + hits + " of " + b.directional + ' contrasts agree">' + dots + "</div>" +
         '<p class="sel-bench-note">' + hits + " agree, " + (b.directional - hits) + " do not. Some negative controls are curated by hand.</p>" +
       "</div>";
+    const sum = document.getElementById("sel-bench-sum");
+    if (sum) sum.textContent = "AUC " + b.auc_score.toFixed(2) + " on " + (b.labeled_active + b.labeled_inactive) + " labeled pairs \u00b7 the direction agrees in " + hits + " of " + b.directional + " contrasts (" + pct(b.direction_accuracy) + ")";
     box.hidden = false;
   }
 
@@ -4599,6 +4675,7 @@
       none: "Not set up to run in Colab yet." },
     { id: "profile", k: "Step 5", t: "Selectivity profile", box: [1000.6, 127.2, 1196.9, 516.3],
       go: [{ label: "See it on a toxin page", hash: "#toxin=T014" }], hf: true,
+      row: { complex: "T014__Cav2.2__onetemplate", rank: 1 },
       text: "The structural call for each of the ten channels, shown beside the curated literature activity (active, inactive or uncurated). It is a screen for structural compatibility, not a calibrated measure of binding or selectivity." },
   ];
 
@@ -4682,6 +4759,11 @@
         card.appendChild(mk("div", "pipeline-card-kicker", st.k));
         card.appendChild(mk("h4", "pipeline-card-title", st.t));
         card.appendChild(mk("p", "pipeline-card-text", st.text));
+        if (st.row) {
+          const holder = mk("div", "pipeline-card-strip");
+          card.appendChild(holder);
+          selStripHtml(st.row.complex, st.row.rank).then((html) => { if (current === st.id && holder.isConnected) { holder.innerHTML = html; place(hot); } });
+        }
         const actions = mk("div", "pipeline-card-actions");
         (st.go || []).forEach((g) => {
           const b = mk("button", "pipe-btn pipe-btn-primary", g.label);
@@ -4714,7 +4796,8 @@
         if (st.hf) {
           const hf = mk("span", "pipe-btn pipe-btn-soon");
           hf.setAttribute("aria-disabled", "true");
-          hf.innerHTML = ICON_HF + "<span>Full data on Hugging Face &middot; coming soon</span>";
+          hf.title = "Full data on Hugging Face: coming soon";
+          hf.innerHTML = ICON_HF + "<span>Hugging Face &middot; soon</span>";
           actions.appendChild(hf);
         }
         if (st.none) actions.appendChild(mk("p", "pipeline-card-none", st.none));
