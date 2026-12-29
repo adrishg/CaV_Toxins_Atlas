@@ -124,6 +124,24 @@
     return text;
   }
 
+  // The contact files name an interaction from the residue types. A salt bridge needs a carboxylate O against a Lys NZ or
+  // Arg N, and a hydrogen bond needs a donor (N or hydroxyl) next to an acceptor O, so a backbone O against a Lys NZ is a
+  // hydrogen bond and two carbonyl O are only a close polar contact. The type is read again from the atoms.
+  const CT_ACID = (r, a) => (r === "ASP" && /^OD[12]$/.test(a)) || (r === "GLU" && /^OE[12]$/.test(a));
+  const CT_BASE = (r, a) => (r === "LYS" && a === "NZ") || (r === "ARG" && /^(NH1|NH2|NE)$/.test(a));
+  const CT_DONOR = (a) => /^(N|NZ|NE|NH1|NH2|ND2|NE2|NE1|ND1|OG|OG1|OH)$/.test(a);
+  const CT_ACCEPTOR = (a) => /^O/.test(a);
+  function relabelContacts(data) {
+    (data && data.contacts ? data.contacts : []).forEach((c) => {
+      if (c.kind !== "Salt bridge" && !/^H-bond/.test(c.kind)) return;
+      const salt = (CT_ACID(c.tox_resname, c.tox_atom) && CT_BASE(c.ch_resname, c.ch_atom)) || (CT_ACID(c.ch_resname, c.ch_atom) && CT_BASE(c.tox_resname, c.tox_atom));
+      if (c.kind === "Salt bridge" && salt) return;
+      const hb = (CT_DONOR(c.tox_atom) && CT_ACCEPTOR(c.ch_atom)) || (CT_DONOR(c.ch_atom) && CT_ACCEPTOR(c.tox_atom));
+      c.kind_raw = c.kind;
+      c.kind = hb ? "H-bond / polar" : "Polar";
+    });
+  }
+
   async function fetchContactData(relPath) {
     if (!relPath) return null;
     if (state.contactJsonCache.has(relPath)) {
@@ -132,8 +150,66 @@
     const resp = await fetch(relPath);
     if (!resp.ok) return null;
     const data = await resp.json();
+    relabelContacts(data);
     state.contactJsonCache.set(relPath, data);
     return data;
+  }
+
+  // -------------------------------------------------------------------------
+  // Terms: a short plain explanation on hover or focus, for the words a reader may not know
+  // -------------------------------------------------------------------------
+
+  const TERMS = {
+    isc: "FlexPepDock interface score (I_sc): the Rosetta energy of the toxin and channel together minus the two apart, in Rosetta energy units (REU). More negative means a more favorable modeled interface. It is a computed score, not a measured binding energy. The value shown is the median of the ten best docking models (med10).",
+    rms: "Backbone RMSD of the interface residues in the ten best docking models, in \u00c5 (med10). A low value means those models stay close to one pose.",
+    bsa: "Surface area that the toxin and the channel bury at the modeled interface, in \u00c5\u00b2, with the number of hydrogen bonds Rosetta counts there.",
+    iptm: "Boltz-2 interface pTM, from 0 to 1: how confident the model is about where the toxin sits relative to the channel. It is a model confidence, not a binding measurement.",
+    cluster: "Share of the Boltz-2 models that group into this pose. n is the size of the cluster.",
+    minz: "Lowest height of any toxin atom relative to the membrane midplane. The atlas draws the membrane planes at \u00b115 \u00c5, an approximate frame.",
+    predicted: "Predicted: a Boltz-2 model of the toxin on the channel that converged across seeds. Docked poses are predicted poses too, so this group includes them.",
+    docked: "Docked: a predicted pose refined with Rosetta FlexPepDock whose docking funnel passed (interface RMSD of 2 \u00c5 or less and interface score of \u221215 REU or lower). The structure shown is the top-ranked docked pose (ASBS rank 1).",
+    strong: "Strong funnel: a docked pose whose interface score is \u221240 REU or lower, with an interface RMSD of 2 \u00c5 or less.",
+  };
+
+  function termHtml(key, label) {
+    return '<span class="term" tabindex="0" data-tip="' + escapeHtml(TERMS[key]) + '">' + escapeHtml(label) + "</span>";
+  }
+
+  // Static labels in index.html carry data-term; one floating box serves them all, so it is never clipped by a scroll area.
+  function setupTerms() {
+    document.querySelectorAll("[data-term]").forEach((el) => {
+      if (!TERMS[el.dataset.term]) return;
+      el.classList.add("term");
+      el.tabIndex = 0;
+      el.dataset.tip = TERMS[el.dataset.term];
+    });
+    const tip = document.createElement("div");
+    tip.className = "term-tip";
+    tip.setAttribute("role", "tooltip");
+    tip.hidden = true;
+    document.body.appendChild(tip);
+    let on = null;
+    const hide = () => { tip.hidden = true; on = null; };
+    const show = (el) => {
+      if (on === el) return;
+      tip.textContent = el.dataset.tip;
+      tip.hidden = false;
+      const r = el.getBoundingClientRect();
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
+      const below = r.bottom + 8 + h <= window.innerHeight - 8;
+      tip.style.left = x + "px";
+      tip.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + "px";
+      on = el;
+    };
+    document.addEventListener("mouseover", (e) => {
+      const el = e.target.closest && e.target.closest("[data-tip]");
+      if (el) show(el); else if (on) hide();
+    });
+    document.addEventListener("focusin", (e) => { const el = e.target.closest && e.target.closest("[data-tip]"); if (el) show(el); });
+    document.addEventListener("focusout", hide);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+    window.addEventListener("scroll", hide, true);
   }
 
   // -------------------------------------------------------------------------
@@ -193,9 +269,9 @@
 
   function tierBadgeClass(tierText) {
     const t = String(tierText || "");
-    if (t.includes("Strong")) return "badge-strong";
-    if (t.includes("Stage 2") || t.includes("Good Funnel")) return "badge-good"; // the existing green badge; badge-stage2 had no style
-    if (t.includes("Stage 1") || t.includes("Converged")) return "badge-stage1";
+    if (t.includes("strong")) return "badge-strong";
+    if (t.startsWith("Docked")) return "badge-good"; // the existing green badge
+    if (t.startsWith("Predicted")) return "badge-stage1";
     return "badge-unconv";
   }
 
@@ -216,7 +292,7 @@
     if (poseObj.isoform_label) {
       return poseObj.channel + " " + poseObj.isoform_label;
     }
-    const cSuffix = poseObj.cluster_rank && poseObj.cluster_rank > 1 ? " (c" + poseObj.cluster_rank + ")" : "";
+    const cSuffix = poseObj.cluster_rank && poseObj.cluster_rank > 1 ? " (pose " + poseObj.cluster_rank + ")" : "";
     const vTag = poseObj.complex_id && poseObj.complex_id.includes("__onetemplate") ? " [1-tmpl]" : "";
     return poseObj.channel + cSuffix + vTag + (poseObj.site_label ? " · " + poseObj.site_label : "");
   }
@@ -228,7 +304,7 @@
   // Working notes from building the dataset ("from memory only", "not retrieved in this pass", "user-supplied") are
   // for the curators, not for visitors. They are removed once, as the data loads, so a regenerated atlas_index.json
   // cannot bring them back.
-  const NOTE_PROCESS = /\b(?:not retrieved|retrieved|user-supplied|from memory|this pass|this session|not independently|abstract empty|accession was checked|mass check|cleared stale|do not use without|memory)\b/i;
+  const NOTE_PROCESS = /\b(?:web search|policy error|search blocked|blocked by|not retrieved|retrieved|user-supplied|from memory|this pass|this session|not independently|abstract empty|accession was checked|mass check|cleared stale|do not use without|memory)\b/i;
 
   function cleanNote(text) {
     if (typeof text !== "string" || !text) return text;
@@ -250,12 +326,28 @@
       .trim();
   }
 
+  // A curated field that only says "not verified" or "none for CaV" is a gap, not a finding: the row is left out.
+  const NOTE_GAP = /^(?:not verified|none(?: for cav)?)\b/i;
+
+  // Public names for the two kinds of pose. Predicted: a converged Boltz-2 pose. Docked: a predicted pose after FlexPepDock,
+  // kept when its docking funnel passes. The data files and the code keep the old keys (stage1, stage2, is_stage2).
+  const TIER_TEXT = {
+    "Stage 2 Strong": "Docked · strong funnel",
+    "Stage 2 Good Funnel": "Docked",
+    "Stage 1 Converged": "Predicted",
+  };
+
   function sanitizeAtlas(atlas) {
     const fix = (rec) => {
       if (!rec || typeof rec !== "object") return;
       for (const key of ["key_toxin_residues", "lit_channel_residues", "ptms", "uniprot"]) {
         if (typeof rec[key] === "string") rec[key] = cleanNote(rec[key]);
       }
+      for (const key of ["key_toxin_residues", "lit_channel_residues"]) {
+        if (typeof rec[key] === "string" && NOTE_GAP.test(rec[key])) rec[key] = "";
+      }
+      if (TIER_TEXT[rec.tier_badge]) rec.tier_badge = TIER_TEXT[rec.tier_badge];
+      if (TIER_TEXT[rec.status_tier]) rec.status_tier = TIER_TEXT[rec.status_tier];
       if (typeof rec.disulfide_status === "string") rec.disulfide_status = cleanNote(rec.disulfide_status) || "Not annotated";
       if (typeof rec.family_fold === "string") rec.family_fold = rec.family_fold.replace(/,? not verified here/i, "");
       if (typeof rec.selectivity_class === "string") rec.selectivity_class = rec.selectivity_class.replace(/\s*\(newly admitted[^)]*\)/i, "");
@@ -1130,15 +1222,15 @@
 
     if (isCatalogMode) {
       const uTox = state.filteredRows.length;
-      countLabel.textContent = "Showing " + uTox + " of 205 curated active toxins";
+      countLabel.textContent = "Showing " + uTox + " of " + (state.atlas.catalog || []).length + " curated active toxins";
       thead.innerHTML =
         "<tr>" +
         '<th data-sort="default">Toxin</th>' +
         "<th>Scaffold / Organism</th>" +
         "<th>Atlas status</th>" +
         "<th>Converged channels</th>" +
-        '<th data-sort="isc">Best I_sc</th>' +
-        "<th>Evid.</th>" +
+        '<th data-sort="isc">' + termHtml("isc", "Best interface score") + '</th>' +
+        "<th>Evidence tier</th>" +
         "</tr>";
 
       tbody.innerHTML = state.filteredRows
@@ -1199,9 +1291,9 @@
         '<th data-sort="channel">Channel</th>' +
         '<th data-sort="site">Binding site</th>' +
         "<th>Scaffold</th>" +
-        '<th data-sort="isc">med10 I_sc</th>' +
-        "<th>rmsBB_if</th>" +
-        "<th>Tier</th>" +
+        '<th data-sort="isc">' + termHtml("isc", "Interface score") + '</th>' +
+        "<th>" + termHtml("rms", "Interface RMSD") + "</th>" +
+        "<th>Status</th>" +
         "</tr>";
 
       tbody.innerHTML = state.filteredRows
@@ -1243,7 +1335,7 @@
             '<td><span class="badge ' +
             tierBadgeClass(p.tier_badge) +
             '">' +
-            escapeHtml(p.tier_badge.replace("Stage 2 ", "S2 ").replace("Stage 1 ", "S1 ")) +
+            escapeHtml(p.tier_badge) +
             "</span></td>" +
             "</tr>"
           );
@@ -1362,13 +1454,13 @@
       document.getElementById("vp-title").textContent = toxinLabel + " · no complex";
       renderSwitcher(null, toxinLabel);
       updateStepper();
-      document.getElementById("vp-subtitle").textContent = "Not converged in Stage 1";
+      document.getElementById("vp-subtitle").textContent = "No converged prediction yet";
       document.getElementById("vp-badges").innerHTML = "";
       document.getElementById("viewer-legend").innerHTML = "";
       document.getElementById("vp-swatch").style.background = (catItem && catItem.hex_code) || "#721f81";
       showViewerEmpty(
         toxinLabel + ": no 3D complex yet",
-        "This toxin has not converged in Stage 1, so there is no structure to show. Its curated details are in the inspector."
+        "This toxin has no converged predicted pose yet, so there is no structure to show. Its curated details are in the inspector."
       );
       renderUnconvergedInspector(catItem);
       highlightSelectedTableRow();
@@ -2070,7 +2162,7 @@
       '<span class="badge ' + tierBadgeClass(pose.tier_badge) + '">' + escapeHtml(pose.tier_badge) + "</span>",
     ];
     if (pose.med10_I_sc != null) {
-      bHtml.push('<span class="badge badge-site">I_sc ' + formatNum(pose.med10_I_sc, 1) + " REU</span>");
+      bHtml.push('<span class="badge badge-site">Interface score ' + formatNum(pose.med10_I_sc, 1) + " REU</span>");
     }
     if (pose.has_a2d) {
       bHtml.push('<span class="badge badge-site">+ α2δ</span>');
@@ -2305,7 +2397,7 @@
     // Quantitative Metrics Grid
     document.getElementById("m-isc").textContent = pose.med10_I_sc != null ? formatNum(pose.med10_I_sc, 2) : pose.is_exp ? "n/a" : "Pending";
     document.getElementById("m-isc-note").textContent =
-      pose.iqr10_I_sc != null ? "med10 REU (IQR " + formatNum(pose.iqr10_I_sc, 2) + ")" : pose.is_exp ? "Experimental structure, not docked" : "Stage 1 medoid";
+      pose.iqr10_I_sc != null ? "med10 REU (IQR " + formatNum(pose.iqr10_I_sc, 2) + ")" : pose.is_exp ? "Experimental structure, not docked" : "Predicted pose, not docked";
 
     document.getElementById("m-rmsbb").textContent =
       pose.med10_rmsBB_if != null ? formatNum(pose.med10_rmsBB_if, 2) + " Å" : "--";
@@ -2330,9 +2422,9 @@
     document.getElementById("m-minz").textContent =
       minZ != null ? (minZ >= 0 ? "+" : "") + formatNum(minZ, 1) + " Å" : "--";
     document.getElementById("m-minz-note").textContent =
-      minZ != null && minZ < 14.5 ? "Inserts below the +15 Å plane" : "Extracellular (> +15 Å)";
+      minZ != null && minZ < 14.5 ? "Extends below the +15 Å plane" : "Above the +15 Å plane";
 
-    // Sequence & Disulfide / Paratope Tiles
+    // Sequence & Disulfide / contact-residue tiles
     renderSequenceTiles(tMeta, contactData);
 
     // Curated Metadata KV
@@ -2375,7 +2467,7 @@
       kvRows.push(["Key toxin residues", escapeHtml(tMeta.key_toxin_residues)]);
     }
     if (tMeta.lit_channel_residues) {
-      kvRows.push(["Lit. Ch. Res.", escapeHtml(tMeta.lit_channel_residues)]);
+      kvRows.push(["Channel residues (literature)", escapeHtml(tMeta.lit_channel_residues)]);
     }
     document.getElementById("insp-curated-kv").innerHTML = kvRows
       .map((kv) => '<div class="meta-kv-k">' + kv[0] + '</div><div class="meta-kv-v">' + kv[1] + "</div>")
@@ -2508,7 +2600,7 @@
     out += '<polygon class="fn-star" transform="translate(' + sx.toFixed(1) + " " + sy.toFixed(1) + ') scale(1.45)" points="0,-5.6 1.6,-1.8 5.4,-1.7 2.5,0.8 3.4,4.6 0,2.4 -3.4,4.6 -2.5,0.8 -5.4,-1.7 -1.6,-1.8"/>';
     out += '<text class="fn-val" x="' + (W - R - 2) + '" y="' + (Y(isc[star]) - 3) + '" text-anchor="end">best: ' + formatNum(isc[star], 1) + " REU \u00b7 " + formatNum(rms[star], 2) + " \u00c5</text>";
     out += '<text class="fn-axis" x="' + (L + pw / 2) + '" y="' + (T + ph + 24) + '" text-anchor="middle">Interface RMSD (\u00c5)</text>' +
-      '<text class="fn-axis" transform="translate(9 ' + (T + ph / 2) + ') rotate(-90)" text-anchor="middle">I<tspan baseline-shift="sub" font-size="6">sc</tspan> (REU)</text>';
+      '<text class="fn-axis" transform="translate(9 ' + (T + ph / 2) + ') rotate(-90)" text-anchor="middle">Interface score (REU)</text>';
     out += '<rect x="' + L + '" y="' + (H - 26) + '" width="' + pw + '" height="7" fill="url(#funnel-bar)" rx="1"/>' +
       '<text class="fn-tick" x="' + L + '" y="' + (H - 11) + '">best total score</text><text class="fn-tick" x="' + (W - R) + '" y="' + (H - 11) + '" text-anchor="end">95th percentile</text></svg>';
     host.innerHTML = out +
@@ -2552,7 +2644,7 @@
     document.getElementById("contacts-section-title").textContent = "Residue contact network (< 4.5 Å)";
     document.getElementById("insp-contacts-container").innerHTML = pairNote
       ? '<div class="empty-notice">' + escapeHtml(pairNote) + "</div>"
-      : '<div class="empty-notice">No converged 3D complex structure in the current Stage 1 set (' + escapeHtml(catItem.status_tier) + ").</div>";
+      : '<div class="empty-notice">No converged 3D complex in the current set of predicted poses (' + escapeHtml(catItem.status_tier) + ").</div>";
   }
 
   function renderSequenceTiles(tMeta, contactData) {
@@ -2588,7 +2680,7 @@
         if (r.min_z != null && r.min_z < 15.0) cls.push("in-membrane");
         const tipParts = [r.aa + r.resnum];
         if (r.in_ss) tipParts.push("Disulfide Cys");
-        if (r.is_contact) tipParts.push("Paratope contact (" + r.min_dist_A + " Å)");
+        if (r.is_contact) tipParts.push("Contact residue (" + r.min_dist_A + " Å)");
         if (r.min_z != null) tipParts.push("min z = " + r.min_z + " Å");
         if (r.absent) tipParts.push("not in the model");
         return (
@@ -2939,7 +3031,7 @@
       '<div class="rel-card-title">Same Toxin Across Channels (' +
       sameToxin.length +
       ")</div>" +
-      '<div class="rel-card-sub">Compare pose conservation vs. steric ejection or VSD switching</div>' +
+      '<div class="rel-card-sub">Compare the modeled position of this toxin on each channel</div>' +
       '<div class="rel-chip-list">' +
       (sameToxin.length
         ? sameToxin.map((p) => relChipHtml(p, true)).join("")
@@ -2951,7 +3043,7 @@
       " (" +
       sameChannelSite.length +
       ")</div>" +
-      '<div class="rel-card-sub">Converged competitors &amp; pharmacophore partners at this site</div>' +
+      '<div class="rel-card-sub">Other modeled toxins at this site</div>' +
       '<div class="rel-chip-list">' +
       (sameChannelSite.length
         ? sameChannelSite.map((p) => relChipHtml(p, false)).join("")
@@ -2997,6 +3089,8 @@
       try {
         const resp = await fetch("data/selectivity.json");
         state.selectivity = resp.ok ? await resp.json() : { poses: {}, lit: {}, calls: [], channels: [] };
+        // A low score on a reference pose does not show that a toxin is selective, so the call is named for what it measures.
+        state.selectivity.calls = (state.selectivity.calls || []).map((c) => (/^Likely selective/i.test(c) ? "Low compatibility" : c));
       } catch (err) {
         state.selectivity = { poses: {}, lit: {}, calls: [], channels: [] };
       }
@@ -3129,7 +3223,7 @@
   }
 
   function stateLabel(p) {
-    const base = p.is_strong ? "Stage 2 · strong funnel" : p.is_stage2 ? "Stage 2 · validated" : "Stage 1 · converged";
+    const base = p.is_strong ? "Docked · strong funnel" : p.is_stage2 ? "Docked" : "Predicted";
     return base + (p.cluster_rank > 1 ? " · 2nd pose" : "");
   }
 
@@ -3240,7 +3334,7 @@
             );
           })
           .join("");
-        return "<tr><th>" + CAV_LABEL(p.channel) + " · " + escapeHtml(p.site_label || "") + (p.cluster_rank > 1 ? " (2nd pose)" : "") + " · " + (p.is_stage2 ? "S2" : "S1") + "</th>" + cells + "</tr>";
+        return "<tr><th>" + CAV_LABEL(p.channel) + " · " + escapeHtml(p.site_label || "") + (p.cluster_rank > 1 ? " (2nd pose)" : "") + " · " + (p.is_stage2 ? "docked" : "predicted") + "</th>" + cells + "</tr>";
       })
       .join("");
     const LIT = { active: ["active", "is-active"], partial: ["weak", "is-partial"], inactive: ["inactive", "is-inactive"], reported: ["reported", "is-reported"], none: ["no support", "is-none"] };
@@ -3403,7 +3497,7 @@
     list.forEach((q, i) => {
       const cx = X0 + slot * (i + 0.5), g = mk("g", { class: "land-bar", "data-id": q.id, tabindex: 0, role: "button", "aria-pressed": "false",
         "aria-label": chName(q.ch) + ", " + q.site + (q.many ? ", pose " + q.nth : "") + (hasIsc(q) ? ", interface score " + formatNum(q.isc, 1) : ", not docked yet") + ". Select" }, bars);
-      mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.many ? " \u00b7 pose " + q.nth : "") + (hasIsc(q) ? " \u00b7 I_sc " + formatNum(q.isc, 1) + " REU" : " \u00b7 not docked yet");
+      mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.many ? " \u00b7 pose " + q.nth : "") + (hasIsc(q) ? " \u00b7 interface score " + formatNum(q.isc, 1) + " REU" : " \u00b7 not docked yet");
       mk("rect", { class: "bar-hit", x: cx - slot / 2, y: 2, width: slot, height: 230 }, g);
       if (hasIsc(q)) {
         const h = Math.abs(q.isc) * sc;
@@ -3473,7 +3567,7 @@
       list.forEach((q) => {
         const g = mk("g", { class: "land-pose" + (picked === q.id ? " is-picked" : ""), transform: "translate(" + q.x + " " + yOf(q) + ")", "data-id": q.id, tabindex: 0, role: "button", "aria-pressed": picked === q.id ? "true" : "false",
           "aria-label": chName(q.ch) + ", " + q.site + (q.rk > 1 ? ", second pose" : "") + ". Select" }, dots);
-        mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.rk > 1 ? " \u00b7 second pose" : "") + (side ? " \u00b7 " + formatNum(q.z, 0) + " \u00c5 above the membrane midplane" : "") + (hasIsc(q) ? " \u00b7 I_sc " + formatNum(q.isc, 1) : "");
+        mk("title", {}, g).textContent = chName(q.ch) + " \u00b7 " + q.site + (q.rk > 1 ? " \u00b7 second pose" : "") + (side ? " \u00b7 " + formatNum(q.z, 0) + " \u00c5 above the membrane midplane" : "") + (hasIsc(q) ? " \u00b7 interface score " + formatNum(q.isc, 1) : "");
         if (isVsd(q.site)) mk("circle", { class: "land-ring", r: 10 }, g);
         mk("circle", { class: "land-halo", r: 6.4 }, g);   // the dot is filled with the toxin's color (its ID); its border is the channel's color
         if (q.rk > 1) mk("polygon", { class: "land-mark", points: "0,-5.8 5.4,3.8 -5.4,3.8", fill: q.c, stroke: edgeOf(q.ch) }, g);
@@ -3603,8 +3697,8 @@
         (p) =>
           '<tr data-tp-pose="' + escapeHtml(p.pose_id) + '" class="' + (p.pose_id === bestId ? "is-focus" : "") + '">' +
           '<td class="tp-ch">' + CAV_LABEL(p.channel) + "</td><td>" + escapeHtml(stateLabel(p)) + '</td><td data-l="Site">' + escapeHtml(p.site_label || "") + "</td>" +
-          '<td data-l="I_sc (REU)">' + (p.med10_I_sc != null ? formatNum(p.med10_I_sc, 1) : "–") + "</td>" +
-          '<td data-l="rmsBB_if">' + (p.med10_rmsBB_if != null ? formatNum(p.med10_rmsBB_if, 2) + " Å" : "–") + "</td>" +
+          '<td data-l="Interface score (REU)">' + (p.med10_I_sc != null ? formatNum(p.med10_I_sc, 1) : "–") + "</td>" +
+          '<td data-l="Interface RMSD">' + (p.med10_rmsBB_if != null ? formatNum(p.med10_rmsBB_if, 2) + " Å" : "–") + "</td>" +
           '<td data-l="ipTM">' + (p.boltz_iptm != null ? formatNum(p.boltz_iptm, 2) : "–") + "</td>" +
           '<td><button type="button" class="tp-open" data-tp-open="' + escapeHtml(p.pose_id) + '">Open in 3D</button></td></tr>'
       )
@@ -3630,13 +3724,13 @@
       '<p class="tp-sub"><em>' + escapeHtml(cat.organism || "") + "</em>" + (cat.uniprot ? " · UniProt " + escapeHtml(String(cat.uniprot).split(";")[0]) : "") + " · Evidence tier " + escapeHtml(cat.evidence_tier || "E") + "</p>" +
       "</div></div>" +
       '<div class="tp-head-actions">' +
-      (bestId ? '<button type="button" class="tp-open is-primary" data-tp-open="' + escapeHtml(bestId) + '">Open best complex' + (bestPose ? " \u00b7 " + CAV_LABEL(bestPose.channel) : "") + "</button>" : "") +
+      (bestId ? '<button type="button" class="tp-open is-primary" data-tp-open="' + escapeHtml(bestId) + '" data-tip="The docked pose with the lowest interface score for this toxin. A score is not a binding measurement.">Open top-scoring pose' + (bestPose ? " \u00b7 " + CAV_LABEL(bestPose.channel) : "") + "</button>" : "") +
       "</div></div>" +
       '<div class="tp-grid">' +
       '<div class="tp-col"><h4 class="tp-h">Toxin structure</h4><div id="tp-viewer-slot"></div><p class="tp-cap" id="tp-viewer-cap"></p></div>' +
       '<div class="tp-col"><h4 class="tp-h">Complexes of this toxin</h4>' +
       (poses.length || notConverged.length || expRows
-        ? '<table class="tp-table"><thead><tr><th>Channel</th><th>State</th><th>Site</th><th>I_sc (REU)</th><th>rmsBB_if</th><th>ipTM</th><th></th></tr></thead><tbody>' + expRows + complexRows + mutedRows + "</tbody></table>"
+        ? '<table class="tp-table"><thead><tr><th>Channel</th><th>State</th><th>Site</th><th>' + termHtml("isc", "Interface score") + ' (REU)</th><th>' + termHtml("rms", "Interface RMSD") + '</th><th>' + termHtml("iptm", "ipTM") + '</th><th></th></tr></thead><tbody>' + expRows + complexRows + mutedRows + "</tbody></table>"
         : '<p class="tp-muted">This toxin has not been modeled yet.</p>') +
       (notModeled.length ? '<p class="tp-foot">Not modeled on: ' + notModeled.map(CAV_LABEL).join(", ") + ".</p>" : "") +
       "</div></div>" +
@@ -3720,7 +3814,7 @@
             .sort((a, b) => (a.med10_I_sc ?? 999) - (b.med10_I_sc ?? 999))
             .map((p) => {
               const isc = p.med10_I_sc != null ? " (" + formatNum(p.med10_I_sc, 1) + ")" : "";
-              const cTag = p.cluster_rank && p.cluster_rank > 1 ? " [c" + p.cluster_rank + "]" : "";
+              const cTag = p.cluster_rank && p.cluster_rank > 1 ? " (pose " + p.cluster_rank + ")" : "";
               return (
                 '<button type="button" class="rel-chip" data-tax-pose="' +
                 escapeHtml(p.pose_id) +
@@ -3756,9 +3850,9 @@
         "</span>" +
         '<span class="drawer-counts">' +
         s2Count +
-        " Stage 2 validated · " +
+        " docked · " +
         poses.length +
-        " Stage 1 converged poses</span>" +
+        " predicted poses, the docked ones included. The number in brackets is the interface score, in REU.</span>" +
         "</div>" +
         (siteSections || '<div class="empty-notice">No converged poses yet for this isoform.</div>');
 
@@ -3796,9 +3890,9 @@
                 "</span>" +
                 '<span class="tree-leaf-meta">' +
                 s2 +
-                " S2 · " +
+                " docked · " +
                 poses.length +
-                " S1</span>" +
+                " predicted</span>" +
                 "</button>"
               );
             })
@@ -4059,7 +4153,7 @@
         " · " +
         channelLabel(p.channel) +
         " · " +
-        (p.is_stage2 ? "Stage 2" : "Stage 1") +
+        (p.is_stage2 ? "Docked" : "Predicted") +
         (p.cluster_rank > 1 ? " · pose " + p.cluster_rank : ""),
       sub: [p.toxin_id, p.site_label, p.evidence_tier ? "Tier " + p.evidence_tier : ""]
         .filter(Boolean)
@@ -4174,6 +4268,12 @@
 
   // A toxin on a channel where it has not been modeled. The switcher still works both ways, the page says so, offers the Colab
   // that builds the complex and lists the channels where the toxin does have one.
+  // Where a method is described: the paper, to read before trusting a number.
+  const PAPERS = {
+    boltz: { label: "Boltz-2 paper", url: "https://doi.org/10.1101/2025.06.14.659707" },
+    fpd: { label: "FlexPepDock paper", url: "https://pubmed.ncbi.nlm.nih.gov/20455260/" },
+  };
+  const ICON_DOC = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M4 1.7h5.2L12.3 4.8v9.5H4z M9 1.9v3.1h3.1 M6 8h4.3 M6 10.4h4.3"/></svg>';
   const ICON_COLAB = '<svg class="ico ico-colab" viewBox="-2 0 28 24" aria-hidden="true"><path fill="#e8710a" d="M1.977,16.77c-2.667-2.277-2.605-7.079,0-9.357C2.919,8.057,3.522,9.075,4.49,9.691c-1.152,1.6-1.146,3.201-0.004,4.803C3.522,15.111,2.918,16.126,1.977,16.77z"/><path fill="#f9ab00" d="M12.257,17.114c-1.767-1.633-2.485-3.658-2.118-6.02c0.451-2.91,2.139-4.893,4.946-5.678c2.565-0.718,4.964-0.217,6.878,1.819c-0.884,0.743-1.707,1.547-2.434,2.446C18.488,8.827,17.319,8.435,16,8.856c-2.404,0.767-3.046,3.241-1.494,5.644c-0.241,0.275-0.493,0.541-0.721,0.826C13.295,15.939,12.511,16.3,12.257,17.114z"/><path fill="#e8710a" d="M19.529,9.682c0.727-0.899,1.55-1.703,2.434-2.446c2.703,2.783,2.701,7.031-0.005,9.764c-2.648,2.674-6.936,2.725-9.701,0.115c0.254-0.814,1.038-1.175,1.528-1.788c0.228-0.285,0.48-0.552,0.721-0.826c1.053,0.916,2.254,1.268,3.6,0.83C20.502,14.551,21.151,11.927,19.529,9.682z"/><path fill="#f9ab00" d="M4.49,9.691C3.522,9.075,2.919,8.057,1.977,7.413c2.209-2.398,5.721-2.942,8.476-1.355c0.555,0.32,0.719,0.606,0.285,1.128c-0.157,0.188-0.258,0.422-0.391,0.631c-0.299,0.47-0.509,1.067-0.929,1.371C8.933,9.539,8.523,8.847,8.021,8.746C6.673,8.475,5.509,8.787,4.49,9.691z"/><path fill="#f9ab00" d="M1.977,16.77c0.941-0.644,1.545-1.659,2.509-2.277c1.373,1.152,2.85,1.433,4.45,0.499c0.332-0.194,0.503-0.088,0.673,0.19c0.386,0.635,0.753,1.285,1.181,1.89c0.34,0.48,0.222,0.715-0.253,1.006C7.84,19.73,4.205,19.188,1.977,16.77z"/></svg>';
   const COLAB_COMPLEX = "https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Complex_Boltz2.ipynb";
   function openEmptyPair(toxinId, channel) {
@@ -4371,7 +4471,7 @@
       meta.className = "topview-readout-meta";
       meta.textContent = p.exp
         ? `${p.t} · ${chName(p.ch)} · experimental structure\nPDB ${p.pdb} · ${p.res} Å cryo-EM`
-        : `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "Stage 2, FlexPepDock validated" : "Stage 1, converged"}`;
+        : `${p.t} · ${chName(p.ch)} · ${p.rk === 1 ? "dominant pose" : "second pose (bimodal)"}\n${p.site} · ${p.s2 ? "docked with FlexPepDock" : "predicted with Boltz-2"}`;
       meta.style.whiteSpace = "pre-line";
       readout.append(name, meta);
       if (locked && d === locked) {
@@ -4710,11 +4810,11 @@
     { id: "input", k: "Step 1", t: "Curated input", box: [26.6, 227.2, 185.0, 461.2],
       go: [{ label: "Browse the toxin catalog", hash: "#catalog" }], hf: true,
       text: "Each active toxin enters with its mature sequence, its disulfide pattern and any post-translational modifications, taken from the curated catalog of 205 active toxins." },
-    { id: "fold", k: "Step 2a · no PDB structure", t: "Toxin-first fold", box: [229.7, 90.7, 388.1, 331.9], nb: "template",
+    { id: "fold", k: "Step 2a · no PDB structure", t: "Toxin-first fold", box: [229.7, 90.7, 388.1, 331.9], nb: "template", paper: "boltz",
       text: "With no experimental structure, chain A is folded alone in 25 Boltz-2 samples, comparing an unconstrained MSA run with one that fixes the disulfides explicitly. The converged monomer becomes the template." },
     { id: "exp", k: "Step 2b · PDB structure", t: "Experimental template", box: [229.7, 356.4, 388.1, 597.6],
       text: "When a PDB or NMR structure of the toxin exists, it is used directly as the template for the complex." },
-    { id: "boltz", k: "Step 3", t: "Boltz-2 predict", box: [432.7, 193.0, 591.1, 495.4], nb: "complex",
+    { id: "boltz", k: "Step 3", t: "Boltz-2 predict", box: [432.7, 193.0, 591.1, 495.4], nb: "complex", paper: "boltz",
       text: "The toxin, the channel α1 and α2δ are predicted together as a multi-seed 3D ensemble, using the template. Toxin disulfides are set as explicit bonds. The top view shows all seeds superposed." },
     { id: "scaffold", k: "Step 3 input", t: "CaV scaffold and glycans", box: [437.0, 525.6, 586.8, 568.8], nb: "complex",
       text: "The channel side of every run: α1 and α2δ-1 with NAG glycans." },
@@ -4722,14 +4822,14 @@
       text: "A complex that does not converge goes back to Boltz-2 with more seeds, more recycles, or a pocket restraint." },
     { id: "filter", k: "Step 4", t: "Filter and converge", box: [635.8, 90.7, 794.2, 597.6], nb: "analysis",
       text: "Models are QC-filtered for topology, α2δ clashes and disulfides, then clustered on pose RMSD. In the matrix, gray models are filtered out and the white box marks the dominant cluster, C1." },
-    { id: "dock", k: "Step 5", t: "FlexPepDock", box: [838.8, 193.0, 997.2, 495.4],
-      text: "The medoid of the dominant cluster is relaxed with OpenMM and docked with Rosetta FlexPepDock. A pose passes with rmsBB_if of 2 Å or less and I_sc of −15 REU or lower.",
+    { id: "dock", k: "Step 5", t: "FlexPepDock", box: [838.8, 193.0, 997.2, 495.4], paper: "fpd",
+      text: "The medoid of the dominant cluster is relaxed with OpenMM and docked with Rosetta FlexPepDock. A pose passes when its interface RMSD is 2 Å or less and its interface score is −15 REU or lower.",
       none: "This step has no Colab notebook." },
     { id: "weak", k: "If the funnel is weak", t: "Weak or flat funnel", box: [846.7, 525.6, 989.3, 568.8],
       text: "A pose that fails the funnel is flagged or excluded.", none: "No notebook for this branch." },
-    { id: "valid", k: "Step 6", t: "Validated pose", box: [1041.8, 140.8, 1200.2, 547.6],
+    { id: "valid", k: "Step 6", t: "Docked pose", box: [1041.8, 140.8, 1200.2, 547.6],
     go: [{ label: "Open in the 3D viewer", hash: "#explorer" }], hf: true,
-      text: "The ASBS rank-1 pose that passes the funnel. These are the 112 Stage 2 poses in the 3D Explorer, with the α1 in white, α2δ-1 in lilac and glycans shown." },
+      text: "The ASBS rank-1 pose of a funnel that passes. These are the docked poses in the 3D Explorer, with the α1 in white, α2δ-1 in lilac and glycans shown." },
   ];
 
   // Selectivity figure (1226.88 x 607.68, shown from y=100 over 498). Links: a notebook on GitHub where one exists,
@@ -4854,6 +4954,15 @@
           });
           actions.appendChild(b);
         });
+        if (st.paper) {
+          const pp = PAPERS[st.paper];
+          const a = mk("a", "pipe-btn");
+          a.innerHTML = ICON_DOC + "<span>" + pp.label + "</span>";
+          a.href = pp.url;
+          a.target = "_blank";
+          a.rel = "noopener";
+          actions.appendChild(a);
+        }
         if (st.nb) {
           const colab = mk("a", "pipe-btn pipe-btn-primary");
           colab.innerHTML = ICON_COLAB + "<span>Run in Colab</span>";
@@ -4924,6 +5033,23 @@
     });
     window.addEventListener("resize", () => {
       if (!card.hidden && current) place(hots.get(current));
+    });
+  }
+
+  // The tab names and the counts come from the data, so they follow the atlas as more complexes converge.
+  function setupTierTabs() {
+    const poses = state.atlas.poses || [];
+    const n = {
+      strong: poses.filter((p) => p.is_strong).length,
+      stage2: poses.filter((p) => p.is_stage2).length,
+      stage1: poses.length,
+      catalog: (state.atlas.catalog || []).length,
+    };
+    const names = { strong: ["strong", "Docked \u00b7 strong funnel"], stage2: ["docked", "Docked"], stage1: ["predicted", "Predicted"], catalog: [null, "Full active catalog"] };
+    document.querySelectorAll(".tier-tab").forEach((b) => {
+      const k = b.getAttribute("data-tier"), nm = names[k];
+      if (!nm) return;
+      b.innerHTML = (nm[0] ? termHtml(nm[0], nm[1]) : escapeHtml(nm[1])) + " (" + n[k] + ")";
     });
   }
 
@@ -5029,6 +5155,7 @@
     });
 
     // Tier tabs & pipeline cards
+    setupTierTabs();
     document.querySelectorAll(".tier-tab").forEach((btn) => {
       btn.addEventListener("click", () => setTierFilter(btn.getAttribute("data-tier")));
     });
@@ -5046,6 +5173,7 @@
     setupGlobalSearch();
     setupTopView();
     setupPipelineFigure();
+    setupTerms();
     document.addEventListener("keydown", (e) => {
       const gEl = document.getElementById("global-search");
       const searchEl = document.getElementById("search-input");

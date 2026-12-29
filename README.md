@@ -17,6 +17,8 @@ The site is served by GitHub Pages from the `main` branch, root folder. It becom
 
 The footer on every page is kept minimal: three short lines on the left (Paper, Code, Data), only the logo in the middle, and the author and lab (Adriana Hernández González, Yarovoy Lab, UC Davis) on the right. There is no atlas name, no heading and no key references. The gap above it is the same 48 px on every tab. The keyboard shortcuts still work (see below). On a 1440 x 900 screen the globe and the featured stories fit in the first screen of the Atlas tab.
 
+Names: a **predicted** pose is a converged Boltz-2 pose; a **docked** pose is a predicted pose after Rosetta FlexPepDock whose funnel passed (interface RMSD of 2 Å or less, interface score of −15 REU or lower), and **strong funnel** means an interface score of −40 REU or lower. The data files keep the old keys (`stage1`, `stage2`, `is_stage2`, `tier_badge` text) and `js/app.js` renames them as the data loads (`TIER_TEXT`). Words a reader may not know (interface score, interface RMSD and others) explain themselves on hover; the text lives in `TERMS` in `js/app.js`. The contact files name an interaction from the residue types, so `relabelContacts` in `js/app.js` reads it again from the atoms. The tab counts in the Catalog table come from the data.
+
 Animal icons are placeholders in `assets/animals/`; replace the files and keep the names. The funnel files in `data/funnels/` are written by `scripts/export_funnels.py` from the FlexPepDock score files (the models, the silent files and the other score columns are not stored here, only rmsBB_if, I_sc and total_score of every decoy, about 5 KB per pose compressed; the script checks that the median I_sc of the ten best decoys matches `med10_I_sc` of the atlas; `--decoys N` keeps only the N best-scoring decoys of each pose if the files ever need to be smaller). The comparison data in `data/selectivity.json` comes from `scripts/export_selectivity.py`, which reads the analysis repository on this machine. The globe's layout in `data/globe.json` comes from `scripts/export_globe.py`, which reads only `data/atlas_index.json`; rerun it whenever poses are added or removed. The toxins the globe draws in place come from `data/toxin_chains.json` (backbone only, 0.5 MB), written by `scripts/export_toxin_chains.py` from the structure files; rerun it after a pose is re-modeled. When poses change, `data/top_view.json` (`scripts/export_top_view.py`) is the third generated file to refresh.
 
 Addresses: every page has its own (`#about`, `#explorer`, `#catalog`, `#pose=<id>`, `#toxin=<id>`; the old `#overview` still works), so Back, Forward and shared links work.
@@ -41,7 +43,7 @@ Then open http://localhost:8766/.
 
 - `data/atlas_index.json`: pose and catalog metadata.
 - `data/contacts/`: per-pose contact tables.
-- `structures/`: compressed structures (`.pdb.gz`) for the Stage 1 and Stage 2 poses shown on the site.
+- `structures/`: compressed structures (`.pdb.gz`) for the predicted and docked poses shown on the site.
 
 The full Boltz-2 ensembles are not in this repository. They will be archived on Hugging Face.
 

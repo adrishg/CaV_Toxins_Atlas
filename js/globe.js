@@ -531,7 +531,7 @@
       tip.hidden = true;
       return;
     }
-    const stageLine = q.exp ? "Experimental structure · PDB " + q.pdb + " · " + q.res + " Å" : q.rk === 1 ? (q.s2 ? "Stage 2 · validated" : "Stage 1 · converged") : "Second pose (bimodal)";
+    const stageLine = q.exp ? "Experimental structure · PDB " + q.pdb + " · " + q.res + " Å" : q.rk === 1 ? (q.s2 ? "Docked" : "Predicted") : "Second pose (bimodal)";
     tip.innerHTML =
       '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gt-text"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</span></div>" +
       '<div class="gt-meta">' + ctx.cavHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
@@ -606,8 +606,8 @@
   }
 
   // ---- selection and the side panel ---------------------------------------
-  const stageLabel = (q) => (q.exp ? "Experimental structure \u00b7 PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5" : q.rk === 1 ? (q.s2 ? "Stage 2 \u00b7 validated" : "Stage 1 \u00b7 converged") : "Second pose (bimodal)");
-  const stageShort = (q) => (q.exp ? "PDB " + q.pdb : q.rk === 1 ? (q.s2 ? "Stage 2" : "Stage 1") : "2nd pose");
+  const stageLabel = (q) => (q.exp ? "Experimental structure \u00b7 PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5" : q.rk === 1 ? (q.s2 ? "Docked" : "Predicted") : "Second pose (bimodal)");
+  const stageShort = (q) => (q.exp ? "PDB " + q.pdb : q.rk === 1 ? (q.s2 ? "Docked" : "Predicted") : "2nd pose");
 
   function pin(q) {
     G.pinned = q || null;
@@ -634,7 +634,7 @@
     box.innerHTML =
       '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gs-title">' + ctx.escapeHtml(q.name) + "</span></div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(q.t) + " \u00b7 " + ctx.cavHtml(chName(q.ch)) + " \u00b7 " + (q.exp ? "experimental structure" : q.rk === 1 ? "dominant pose" : "second pose (bimodal)") + "</div>" +
-      '<div class="gs-meta">' + ctx.escapeHtml(q.exp ? "PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5 cryo-EM" : (q.site ? q.site + " \u00b7 " : "") + (q.s2 ? "Stage 2, FlexPepDock validated" : "Stage 1, converged")) + "</div>" +
+      '<div class="gs-meta">' + ctx.escapeHtml(q.exp ? "PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5 cryo-EM" : (q.site ? q.site + " \u00b7 " : "") + (q.s2 ? "docked with FlexPepDock" : "predicted with Boltz-2")) + "</div>" +
       '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>';
     $("gs-open").addEventListener("click", () => ctx.openPose(q.id));
     $("gs-clear").addEventListener("click", () => pin(null));
@@ -646,7 +646,7 @@
     if (!box || !G.pts.length) return;
     box.classList.remove("is-idle");
     const multi = G.shown.size !== 1; // one channel: its name is already known, so the rows leave it out
-    // One row per toxin and channel: the docked pose (Stage 2) when there is one, else the predicted pose. The other poses stay on the globe.
+    // One row per toxin and channel: the docked pose when there is one, else the predicted pose. The other poses stay on the globe.
     const best = new Map();
     G.pts.filter((q) => inFocus(q) && !q.exp).forEach((q) => {
       const k = q.t + "|" + q.ch, cur = best.get(k);
