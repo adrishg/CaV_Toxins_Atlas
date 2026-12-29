@@ -3927,3 +3927,12 @@ html { scroll-padding-top: 72px; }
 .reading-figure { margin: 6px 0 12px; }
 .reading-figure img { display: block; width: 100%; height: auto; }
 .reading-closing { margin: 14px 0 0; font-size: var(--t-note, 12.5px); color: var(--ink-muted); }
+/* Reading guide: two columns, so it does not leave half the card empty */
+.reading-guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 44px; max-width: none; }
+.reading-item { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 14px; }
+@media (max-width: 900px) { .reading-guide { grid-template-columns: 1fr; gap: 12px; } }
+@media (max-width: 640px) { .reading-item { grid-template-columns: 1fr; gap: 2px; } }
+/* Catalog drawer head: the channel pill never wraps, the explanation is a quieter second line */
+.drawer-head .badge-channel { flex: none; white-space: nowrap; }
+.drawer-note { display: block; flex-basis: 100%; margin-top: 2px; font-size: var(--t-note, 12.5px); font-weight: 400; color: var(--ink-muted); }
+.drawer-head { flex-wrap: wrap; row-gap: 4px; }

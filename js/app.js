@@ -182,7 +182,7 @@
     const dl = document.getElementById("reading-guide");
     if (!dl) return;
     const rows = [["predicted", "Predicted"], ["docked", "Docked"], ["strong", "Strong funnel"], ["isc", "Interface score"], ["rms", "Interface RMSD"], ["iptm", "Boltz-2 ipTM"], ["frame", "Membrane frame"], ["a2d", "\u03b12\u03b4-1"]];
-    dl.innerHTML = rows.map(([k, label]) => "<dt>" + escapeHtml(label) + "</dt><dd>" + escapeHtml(TERMS[k].replace(/^[^:]+: /, "").replace(/^./, (c) => c.toUpperCase())) + "</dd>").join("");
+    dl.innerHTML = rows.map(([k, label]) => '<div class="reading-item"><dt>' + escapeHtml(label) + "</dt><dd>" + escapeHtml(TERMS[k].replace(/^[^:]+: /, "").replace(/^./, (c) => c.toUpperCase())) + "</dd></div>").join("");
   }
 
   // Static labels in index.html carry data-term; one floating box serves them all, so it is never clipped by a scroll area.
@@ -3512,7 +3512,7 @@
       mk("line", { class: v === 0 ? "bar-zero" : "bar-grid", x1: X0, y1: Y0 + v * sc, x2: X1, y2: Y0 + v * sc }, bars);
       mk("text", { class: "bar-tick", x: X0 - 4, y: Y0 + v * sc + 2.6, "text-anchor": "end" }, bars).textContent = v === 0 ? "0" : "\u2212" + v;
     }
-    mk("text", { class: "bar-axis", transform: "translate(8 " + (Y0 + PH / 2) + ") rotate(-90)", "text-anchor": "middle" }, bars).innerHTML = "I<tspan baseline-shift=\"sub\" font-size=\"6\">sc</tspan> (REU)";
+    mk("text", { class: "bar-axis", transform: "translate(8 " + (Y0 + PH / 2) + ") rotate(-90)", "text-anchor": "middle" }, bars).innerHTML = "Interface score (REU)";
     list.forEach((q, i) => {
       const cx = X0 + slot * (i + 0.5), g = mk("g", { class: "land-bar", "data-id": q.id, tabindex: 0, role: "button", "aria-pressed": "false",
         "aria-label": chName(q.ch) + ", " + q.site + (q.many ? ", pose " + q.nth : "") + (hasIsc(q) ? ", interface score " + formatNum(q.isc, 1) : ", not docked yet") + ". Select" }, bars);
@@ -3545,7 +3545,7 @@
     plotEl.appendChild(bars);
     const note = document.createElement("p");
     note.className = "sel-land-note";
-    note.innerHTML = "Interface score (I<sub>sc</sub>, Rosetta energy units, median of the ten best models): the more negative, the stronger the interface. It is a model score, not a measured binding energy. n/d: not docked yet.";
+    note.innerHTML = "Interface score (Rosetta energy units, median of the ten best models): the more negative, the more favorable the modeled interface. It is a model score, not a measured binding energy. n/d: not docked yet.";
     plotEl.appendChild(note);
 
     // the map: from above, or from the side (membrane horizontal, extracellular side up); both are the same 192 x 192 square
@@ -3611,7 +3611,7 @@
       mapEl.appendChild(pick);
       const legend = document.createElement("p");
       legend.className = "sel-land-note";
-      legend.textContent = (side ? "Seen from the side, extracellular side up; dashed lines mark the membrane at z = \u00b115 \u00c5. " : "Seen from above, in the same frame as the map on Home. ") +
+      legend.textContent = (side ? "Seen from the side, extracellular side up; dashed lines mark the membrane at z = \u00b115 \u00c5. " : "Seen from above, in the same frame as the map in the Overview. ") +
         "\u25cf pose \u00b7 \u25b2 second pose \u00b7 dashed ring: on a voltage-sensing domain. Select a dot or a bar to pick it out.";
       mapEl.appendChild(legend);
       showPick();
@@ -3871,7 +3871,8 @@
         s2Count +
         " docked · " +
         poses.length +
-        " predicted poses, the docked ones included. The number in brackets is the interface score, in REU.</span>" +
+        " predicted poses, the docked ones included.</span>" +
+        '<span class="drawer-note">The number in brackets is the interface score, in REU.</span>' +
         "</div>" +
         (siteSections || '<div class="empty-notice">No converged poses yet for this isoform.</div>');
 
