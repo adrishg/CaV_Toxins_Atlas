@@ -3851,8 +3851,9 @@ html { scroll-padding-top: 72px; }
 .atlas-footer-logo { width: 150px; height: auto; display: block; }
 .atlas-footer-id .atlas-footer-title { margin: 0; }
 .atlas-footer-col .overview-refs-title { margin-top: 0; }
-.atlas-footer-data .overview-refs-text { max-width: 46ch; }
-.atlas-footer-data .overview-refs-text a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.atlas-footer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 50ch; font-size: var(--t-body, 13.5px); line-height: 1.5; color: var(--ink-secondary); }
+.atlas-footer-list b { color: var(--ink); font-weight: 650; }
+.atlas-footer-list a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .atlas-footer-lab { text-align: right; }
 .atlas-footer-lab .overview-refs-text { margin: 0; }
 .atlas-footer-base { max-width: 1640px; margin: 0 auto; padding: 12px 24px 20px; border-top: 1px solid var(--border-light); display: flex; justify-content: center; }
@@ -3860,7 +3861,7 @@ html { scroll-padding-top: 72px; }
   .atlas-footer-inner { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 18px; }
   .atlas-footer-id { order: -1; }
   .atlas-footer-lab { text-align: center; }
-  .atlas-footer-data .overview-refs-text { max-width: 52ch; }
+  .atlas-footer-list { max-width: 52ch; text-align: left; }
   .atlas-footer-logo { width: 130px; }
 }
 
