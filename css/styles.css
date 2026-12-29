@@ -3845,13 +3845,6 @@ html { scroll-padding-top: 72px; }
   .welcome-stories { padding-top: 14px; padding-bottom: 14px; }
 }
 
-/* Overview: why the complexes matter */
-.overview-why { padding: 22px 26px; }
-.overview-why .overview-section-title { margin: 0 0 10px; }
-.overview-why-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; }
-.overview-why-grid p { margin: 0; max-width: 62ch; }
-@media (max-width: 860px) { .overview-why-grid { grid-template-columns: 1fr; } }
-
 /* Footer: paper, code and data on one side, the lab on the other, the logo in the middle */
 .atlas-footer-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 24px 56px; align-items: center; padding-bottom: 20px; }
 .atlas-footer-id { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
