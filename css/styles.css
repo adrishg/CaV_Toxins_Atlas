@@ -3955,3 +3955,5 @@ html { scroll-padding-top: 72px; }
 .globe-sel .gs-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .globe-sel .gs-actions { margin-top: auto; }
 @media (max-width: 960px) { .welcome-card .globe-sel { height: auto; min-height: 0; } .globe-sel .gs-actions { margin-top: 8px; } }
+.welcome-lead a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.welcome-lead a:hover { color: var(--ink); }
