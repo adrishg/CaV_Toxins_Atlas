@@ -4550,45 +4550,75 @@
   }
 
   // ---- Overview: pipeline figure with hover/tap details and Colab links ----
-  function setupPipelineFigure() {
-    const stage = document.getElementById("pipeline-stage");
-    const wrap = document.getElementById("pipeline-wrap");
-    const card = document.getElementById("pipeline-card");
+  const PIPELINE_STEPS = [
+    { id: "input", k: "Step 1", t: "Curated input", box: [26.6, 227.2, 185.0, 461.2],
+      go: [{ label: "Browse the toxin catalog", hash: "#catalog" }], hf: true,
+      text: "Each active toxin enters with its mature sequence, its disulfide pattern and any post-translational modifications, taken from the curated catalog of 205 active toxins." },
+    { id: "fold", k: "Step 2a · no PDB structure", t: "Toxin-first fold", box: [229.7, 90.7, 388.1, 331.9], nb: "template",
+      text: "With no experimental structure, chain A is folded alone in 25 Boltz-2 samples, comparing an unconstrained MSA run with one that fixes the disulfides explicitly. The converged monomer becomes the template." },
+    { id: "exp", k: "Step 2b · PDB structure", t: "Experimental template", box: [229.7, 356.4, 388.1, 597.6],
+      text: "When a PDB or NMR structure of the toxin exists, it is used directly as the template for the complex." },
+    { id: "boltz", k: "Step 3", t: "Boltz-2 predict", box: [432.7, 193.0, 591.1, 495.4], nb: "complex",
+      text: "The toxin, the channel α1 and α2δ are predicted together as a multi-seed 3D ensemble, using the template. Toxin disulfides are set as explicit bonds. The top view shows all seeds superposed." },
+    { id: "scaffold", k: "Step 3 input", t: "CaV scaffold and glycans", box: [437.0, 525.6, 586.8, 568.8], nb: "complex",
+      text: "The channel side of every run: α1 and α2δ-1 with NAG glycans." },
+    { id: "loop", k: "If the seeds do not converge", t: "Re-run Boltz-2", box: [437.0, 119.5, 586.8, 162.7], nb: "complex",
+      text: "A complex that does not converge goes back to Boltz-2 with more seeds, more recycles, or a pocket restraint." },
+    { id: "filter", k: "Step 4", t: "Filter and converge", box: [635.8, 90.7, 794.2, 597.6], nb: "analysis",
+      text: "Models are QC-filtered for topology, α2δ clashes and disulfides, then clustered on pose RMSD. In the matrix, gray models are filtered out and the white box marks the dominant cluster, C1." },
+    { id: "dock", k: "Step 5", t: "FlexPepDock", box: [838.8, 193.0, 997.2, 495.4],
+      text: "The medoid of the dominant cluster is relaxed with OpenMM and docked with Rosetta FlexPepDock. A pose passes with rmsBB_if of 2 Å or less and I_sc of −15 REU or lower.",
+      none: "This step has no Colab notebook." },
+    { id: "weak", k: "If the funnel is weak", t: "Weak or flat funnel", box: [846.7, 525.6, 989.3, 568.8],
+      text: "A pose that fails the funnel is flagged or excluded.", none: "No notebook for this branch." },
+    { id: "valid", k: "Step 6", t: "Validated pose", box: [1041.8, 140.8, 1200.2, 547.6],
+    go: [{ label: "Open in the 3D viewer", hash: "#explorer" }], hf: true,
+      text: "The ASBS rank-1 pose that passes the funnel. These are the 112 Stage 2 poses in the 3D Explorer, with the α1 in white, α2δ-1 in lilac and glycans shown." },
+  ];
+
+  // Selectivity figure (1226.88 x 607.68, shown from y=100 over 498). Links: a notebook on GitHub where one exists,
+  // the viewer or a toxin page for a live example, Hugging Face (placeholder) for the full tables.
+  const SELECTIVITY_STEPS = [
+    { id: "ref", k: "Step 1", t: "Reference interface", box: [30.0, 127.2, 226.2, 516.3],
+      go: [{ label: "Open the example pose", hash: "#pose=T014__Cav2.2__onetemplate__cluster1_seed208_medoid" }],
+      text: "From a converged pose, the channel residues within 4.0 Å of the toxin are its contacts. Those within 3.2 Å count as critical, and those seen in at least half of the seeds of the cluster count as persistent." },
+    { id: "align", k: "Step 2", t: "Contact alignment", box: [272.9, 127.2, 469.1, 516.3],
+      gh: "notebooks/08_cross_channel_selectivity_dashboard.ipynb", ghLabel: "Selectivity notebook (GitHub)",
+      text: "The full-length α1 sequences of the ten human channels are aligned (BLOSUM62, affine gaps), so every contact residue has a counterpart on each of the other nine channels, or a gap.",
+      none: "Not set up to run in Colab yet." },
+    { id: "score", k: "Step 3", t: "Chemistry score", box: [515.3, 127.2, 711.6, 516.3],
+      gh: "notebooks/08_cross_channel_selectivity_dashboard.ipynb", ghLabel: "Selectivity notebook (GitHub)",
+      text: "Each substitution scores 1.0 for the same residue, 0.6 for the same kind of residue, and 0 for a different kind, an opposite charge or a gap. The score of a channel is the mean over its contacts. A channel is called compatible only with a score of at least 0.75 and no charge flip.",
+      none: "Not set up to run in Colab yet." },
+    { id: "steric", k: "Step 3 check", t: "α2δ-1 steric check", box: [518.2, 540.6, 708.7, 581.1],
+      text: "On the high-voltage-activated channels (CaV1 and CaV2), the toxin is also checked against the experimental α2δ-1 for a steric clash. A clash gives the call \u201cSterically occluded\u201d." },
+    { id: "poses", k: "Step 4", t: "Multi-channel poses", box: [757.8, 127.2, 954.0, 516.3],
+      go: [{ label: "See where T014 lands", hash: "#toxin=T014" }],
+      gh: "notebooks/09_same_toxin_across_channels.ipynb", ghLabel: "Same-toxin notebook (GitHub)",
+      text: "The same toxin modeled on several channels, seen from the top. A toxin can keep the same site on every channel or switch site (about 45 Å apart in the figure), which the scores alone do not show.",
+      none: "Not set up to run in Colab yet." },
+    { id: "profile", k: "Step 5", t: "Selectivity profile", box: [1000.6, 127.2, 1196.9, 516.3],
+      go: [{ label: "See it on a toxin page", hash: "#toxin=T014" }], hf: true,
+      text: "The structural call for each of the ten channels, shown beside the curated literature activity (active, inactive or uncurated). It is a screen for structural compatibility, not a calibrated measure of binding or selectivity." },
+  ];
+
+  function setupStepFigure(cfg) {
+    const stage = document.getElementById(cfg.stage);
+    const wrap = document.getElementById(cfg.wrap);
+    const card = document.getElementById(cfg.card);
     if (!stage || !wrap || !card) return;
 
     const REPO = "https://github.com/adrishg/CaV_toxins";
     const ICON_COLAB = '<svg class="ico ico-colab" viewBox="-2 0 28 24" aria-hidden="true"><path fill="#e8710a" d="M1.977,16.77c-2.667-2.277-2.605-7.079,0-9.357C2.919,8.057,3.522,9.075,4.49,9.691c-1.152,1.6-1.146,3.201-0.004,4.803C3.522,15.111,2.918,16.126,1.977,16.77z"/><path fill="#f9ab00" d="M12.257,17.114c-1.767-1.633-2.485-3.658-2.118-6.02c0.451-2.91,2.139-4.893,4.946-5.678c2.565-0.718,4.964-0.217,6.878,1.819c-0.884,0.743-1.707,1.547-2.434,2.446C18.488,8.827,17.319,8.435,16,8.856c-2.404,0.767-3.046,3.241-1.494,5.644c-0.241,0.275-0.493,0.541-0.721,0.826C13.295,15.939,12.511,16.3,12.257,17.114z"/><path fill="#e8710a" d="M19.529,9.682c0.727-0.899,1.55-1.703,2.434-2.446c2.703,2.783,2.701,7.031-0.005,9.764c-2.648,2.674-6.936,2.725-9.701,0.115c0.254-0.814,1.038-1.175,1.528-1.788c0.228-0.285,0.48-0.552,0.721-0.826c1.053,0.916,2.254,1.268,3.6,0.83C20.502,14.551,21.151,11.927,19.529,9.682z"/><path fill="#f9ab00" d="M4.49,9.691C3.522,9.075,2.919,8.057,1.977,7.413c2.209-2.398,5.721-2.942,8.476-1.355c0.555,0.32,0.719,0.606,0.285,1.128c-0.157,0.188-0.258,0.422-0.391,0.631c-0.299,0.47-0.509,1.067-0.929,1.371C8.933,9.539,8.523,8.847,8.021,8.746C6.673,8.475,5.509,8.787,4.49,9.691z"/><path fill="#f9ab00" d="M1.977,16.77c0.941-0.644,1.545-1.659,2.509-2.277c1.373,1.152,2.85,1.433,4.45,0.499c0.332-0.194,0.503-0.088,0.673,0.19c0.386,0.635,0.753,1.285,1.181,1.89c0.34,0.48,0.222,0.715-0.253,1.006C7.84,19.73,4.205,19.188,1.977,16.77z"/></svg>';
     const ICON_GH = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
+    const ICON_HF = (document.querySelector(".header-soon .ico-hf") || { outerHTML: "" }).outerHTML;
     const NB = {
       template: "CaV_Toxin_Monomer_Template_Boltz2.ipynb",
       complex: "CaV_Toxin_Complex_Boltz2.ipynb",
       analysis: "CaV_Toxin_Ensemble_Analysis.ipynb",
     };
-    // Hotspot boxes are in the figure's own units (1226.88 wide); y is shown from CROP_Y over CROP_H.
-    const W = 1226.88, CROP_Y = 78, CROP_H = 532;
-    const STEPS = [
-      { id: "input", k: "Step 1", t: "Curated input", box: [26.6, 227.2, 185.0, 461.2],
-        text: "Each active toxin enters with its mature sequence, its disulfide pattern and any post-translational modifications, taken from the curated catalog of 205 active toxins." },
-      { id: "fold", k: "Step 2a · no PDB structure", t: "Toxin-first fold", box: [229.7, 90.7, 388.1, 331.9], nb: "template",
-        text: "With no experimental structure, chain A is folded alone in 25 Boltz-2 samples, comparing an unconstrained MSA run with one that fixes the disulfides explicitly. The converged monomer becomes the template." },
-      { id: "exp", k: "Step 2b · PDB structure", t: "Experimental template", box: [229.7, 356.4, 388.1, 597.6],
-        text: "When a PDB or NMR structure of the toxin exists, it is used directly as the template for the complex." },
-      { id: "boltz", k: "Step 3", t: "Boltz-2 predict", box: [432.7, 193.0, 591.1, 495.4], nb: "complex",
-        text: "The toxin, the channel α1 and α2δ are predicted together as a multi-seed 3D ensemble, using the template. Toxin disulfides are set as explicit bonds. The top view shows all seeds superposed." },
-      { id: "scaffold", k: "Step 3 input", t: "CaV scaffold and glycans", box: [437.0, 525.6, 586.8, 568.8], nb: "complex",
-        text: "The channel side of every run: α1 and α2δ-1 with NAG glycans." },
-      { id: "loop", k: "If the seeds do not converge", t: "Re-run Boltz-2", box: [437.0, 119.5, 586.8, 162.7], nb: "complex",
-        text: "A complex that does not converge goes back to Boltz-2 with more seeds, more recycles, or a pocket restraint." },
-      { id: "filter", k: "Step 4", t: "Filter and converge", box: [635.8, 90.7, 794.2, 597.6], nb: "analysis",
-        text: "Models are QC-filtered for topology, α2δ clashes and disulfides, then clustered on pose RMSD. In the matrix, gray models are filtered out and the white box marks the dominant cluster, C1." },
-      { id: "dock", k: "Step 5", t: "FlexPepDock", box: [838.8, 193.0, 997.2, 495.4],
-        text: "The medoid of the dominant cluster is relaxed with OpenMM and docked with Rosetta FlexPepDock. A pose passes with rmsBB_if of 2 Å or less and I_sc of −15 REU or lower.",
-        none: "This step has no Colab notebook." },
-      { id: "weak", k: "If the funnel is weak", t: "Weak or flat funnel", box: [846.7, 525.6, 989.3, 568.8],
-        text: "A pose that fails the funnel is flagged or excluded.", none: "No notebook for this branch." },
-      { id: "valid", k: "Step 6", t: "Validated pose", box: [1041.8, 140.8, 1200.2, 547.6], explorer: true,
-        text: "The ASBS rank-1 pose that passes the funnel. These are the 112 Stage 2 poses in the 3D Explorer, with the α1 in white, α2δ-1 in lilac and glycans shown." },
-    ];
+    const { W, cropY: CROP_Y, cropH: CROP_H } = cfg;
+    const STEPS = cfg.steps;
 
     const hots = new Map();
     let hideTimer = null;
@@ -4653,6 +4683,16 @@
         card.appendChild(mk("h4", "pipeline-card-title", st.t));
         card.appendChild(mk("p", "pipeline-card-text", st.text));
         const actions = mk("div", "pipeline-card-actions");
+        (st.go || []).forEach((g) => {
+          const b = mk("button", "pipe-btn pipe-btn-primary", g.label);
+          b.type = "button";
+          b.addEventListener("click", () => {
+            close();
+            pinned = null;
+            if (g.hash === "#explorer") goToExplorer(); else window.location.hash = g.hash;
+          });
+          actions.appendChild(b);
+        });
         if (st.nb) {
           const colab = mk("a", "pipe-btn pipe-btn-primary");
           colab.innerHTML = ICON_COLAB + "<span>Run in Colab</span>";
@@ -4660,26 +4700,25 @@
           colab.target = "_blank";
           colab.rel = "noopener";
           actions.appendChild(colab);
-        } else if (st.none) {
-          actions.appendChild(mk("p", "pipeline-card-none", st.none));
         }
-        const gh = mk("a", "pipe-btn");
-        gh.innerHTML = ICON_GH + "<span>Code on GitHub</span>";
-        gh.href = st.nb ? REPO + "/blob/main/colab/" + NB[st.nb] : REPO;
-        gh.target = "_blank";
-        gh.rel = "noopener";
-        actions.appendChild(gh);
-        if (st.explorer) {
-          const ex = mk("button", "pipe-btn pipe-btn-primary", "Open in the 3D viewer");
-          ex.type = "button";
-          ex.addEventListener("click", () => {
-            close();
-            pinned = null;
-            goToExplorer();
-          });
-          actions.insertBefore(ex, actions.firstChild);
+        // GitHub only where there is a notebook to open; a step with none gets no code link
+        const ghPath = st.nb ? "colab/" + NB[st.nb] : st.gh;
+        if (ghPath) {
+          const gh = mk("a", "pipe-btn");
+          gh.innerHTML = ICON_GH + "<span>" + (st.gh ? st.ghLabel || "Notebook on GitHub" : "Code on GitHub") + "</span>";
+          gh.href = REPO + "/blob/main/" + ghPath;
+          gh.target = "_blank";
+          gh.rel = "noopener";
+          actions.appendChild(gh);
         }
-        card.appendChild(actions);
+        if (st.hf) {
+          const hf = mk("span", "pipe-btn pipe-btn-soon");
+          hf.setAttribute("aria-disabled", "true");
+          hf.innerHTML = ICON_HF + "<span>Full data on Hugging Face &middot; coming soon</span>";
+          actions.appendChild(hf);
+        }
+        if (st.none) actions.appendChild(mk("p", "pipeline-card-none", st.none));
+        if (actions.childNodes.length) card.appendChild(actions);
         current = st.id;
       }
       hots.forEach((h) => h.classList.toggle("is-on", h === hot));
@@ -4724,6 +4763,11 @@
     window.addEventListener("resize", () => {
       if (!card.hidden && current) place(hots.get(current));
     });
+  }
+
+  function setupPipelineFigure() {
+    setupStepFigure({ stage: "pipeline-stage", wrap: "pipeline-wrap", card: "pipeline-card", W: 1226.88, cropY: 78, cropH: 532, steps: PIPELINE_STEPS });
+    setupStepFigure({ stage: "sel-stage", wrap: "sel-fig-wrap", card: "sel-card", W: 1226.88, cropY: 100, cropH: 498, steps: SELECTIVITY_STEPS });
   }
 
   function setupGlobalSearch() {

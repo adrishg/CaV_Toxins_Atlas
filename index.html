@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229zzf" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229zzh" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -189,56 +189,20 @@
         </div>
       </div>
 
-      <ol class="sel-steps" aria-label="Four steps from one pose to ten channels">
-        <li class="sel-step">
-          <span class="sel-num" aria-hidden="true">1</span>
-          <svg class="sel-art" viewBox="0 0 160 76" role="img" aria-label="A toxin touching four residues of a channel">
-            <path class="sel-toxin" d="M46 8c20-7 48-7 68 0 9 3 9 13 0 17-20 7-48 7-68 0-9-4-9-14 0-17z"/>
-            <g class="sel-link"><line x1="62" y1="26" x2="30" y2="52"/><line x1="76" y1="27" x2="62" y2="52"/><line x1="96" y1="27" x2="110" y2="52"/><line x1="108" y1="26" x2="142" y2="52"/></g>
-            <g class="sel-res"><circle cx="14" cy="58" r="5"/><circle cx="46" cy="58" r="5"/><circle cx="78" cy="58" r="5"/><circle cx="94" cy="58" r="5"/><circle cx="126" cy="58" r="5"/>
-              <circle class="is-hit" cx="30" cy="58" r="5"/><circle class="is-hit" cx="62" cy="58" r="5"/><circle class="is-hit" cx="110" cy="58" r="5"/><circle class="is-hit" cx="142" cy="58" r="5"/></g>
-          </svg>
-          <h4>Start from a pose</h4>
-          <p>Take a converged pose of a toxin on one channel. The channel residues within 4.0&nbsp;&Aring; of the toxin are its contacts. Those within 3.2&nbsp;&Aring; count as critical, and those seen in at least half of the seeds of the cluster count as persistent.</p>
-        </li>
-        <li class="sel-step">
-          <span class="sel-num" aria-hidden="true">2</span>
-          <svg class="sel-art" viewBox="0 0 160 76" role="img" aria-label="Contact residues aligned between two channels, with one gap">
-            <g class="sel-seq"><text x="8" y="20">Ca&#8203;V1.2</text><text x="8" y="60">Ca&#8203;V2.2</text></g>
-            <g class="sel-aa"><text x="62" y="20">K</text><text x="82" y="20">E</text><text x="102" y="20">T</text><text x="122" y="20">G</text><text x="142" y="20">P</text>
-              <text x="62" y="60">D</text><text x="82" y="60">E</text><text x="102" y="60">S</text><text x="122" y="60">&ndash;</text><text x="142" y="60">P</text></g>
-            <g class="sel-join"><line x1="65" y1="26" x2="65" y2="46"/><line x1="85" y1="26" x2="85" y2="46"/><line x1="105" y1="26" x2="105" y2="46"/><line class="is-gap" x1="125" y1="26" x2="125" y2="46"/><line x1="145" y1="26" x2="145" y2="46"/></g>
-          </svg>
-          <h4>Map the contacts to the other channels</h4>
-          <p>The full-length &alpha;<sub>1</sub> sequences are aligned (BLOSUM62, affine gaps), so every contact residue has a counterpart on each of the other nine channels, or a gap.</p>
-        </li>
-        <li class="sel-step">
-          <span class="sel-num" aria-hidden="true">3</span>
-          <ul class="sel-scores" aria-label="Score of each kind of substitution">
-            <li><b>1.0</b><span>same residue</span></li>
-            <li><b>0.6</b><span>same kind of residue</span></li>
-            <li><b>0</b><span>a different kind</span></li>
-            <li><b>0</b><span>opposite charge</span></li>
-            <li><b>0</b><span>a gap</span></li>
-          </ul>
-          <h4>Score each substitution</h4>
-          <p>The score of a channel is the mean over its contacts, from 0 to 1. For Ca<sub>V</sub>1 and Ca<sub>V</sub>2 channels the toxin is also checked against the &alpha;<sub>2</sub>&delta; subunit for a steric clash.</p>
-        </li>
-        <li class="sel-step">
-          <span class="sel-num" aria-hidden="true">4</span>
-          <ul class="sel-calls" aria-label="The four calls">
-            <li>Likely compatible</li>
-            <li>Possible / partial</li>
-            <li>Likely selective / incompatible</li>
-            <li>Sterically occluded (&alpha;<sub>2</sub>&delta;)</li>
-          </ul>
-          <h4>Call each channel</h4>
-          <p>The scores give one of four calls per channel. The call is shown beside the curated literature activity, never in place of it.</p>
-        </li>
-      </ol>
+      <div class="sel-fig-wrap" id="sel-fig-wrap">
+        <div class="pipeline-scroller">
+          <div class="sel-fig-stage" id="sel-stage">
+            <img src="assets/figures/cav-selectivity-framework.svg?v=20261229a" width="1227" height="608" alt="Flow diagram of the selectivity framework in five steps. 1, Reference interface: the channel residues within 4.0 Å of the toxin, and those within 3.2 Å as critical contacts, on a converged pose. 2, Contact alignment: the contact residues mapped onto the full-length α1 sequences of all ten human CaV channels with BLOSUM62. 3, Chemistry and α2δ check: a contact chemistry score per channel with thresholds at 0.45 and 0.75, plus a steric clash test against α2δ-1 on CaV1 and CaV2 channels. 4, Multi-channel poses: the same toxin modeled on several channels, seen from the top, showing whether it keeps one site or switches site, about 45 Å apart in the example. 5, Selectivity profile: the structural call for each of the ten channels beside the curated literature activity. It is a screen, not a calibrated affinity." loading="lazy" decoding="async" />
+          </div>
+        </div>
+        <div class="pipeline-card" id="sel-card" role="region" aria-label="Step details" hidden></div>
+        <p class="pipeline-scrollhint">Swipe sideways to see the whole figure.</p>
+        <p class="sel-fig-link">Click a step for details and links. <a href="assets/figures/cav-selectivity-framework.svg" target="_blank" rel="noopener">Open the figure full size</a></p>
+      </div>
       <details class="sel-details">
         <summary>How the calls are made</summary>
-        <p><b>Likely compatible:</b> at least 85% of the contacts map, the mean score is at least 0.75, the critical-contact score is at least 0.65, and there is no charge flip. <b>Possible / partial:</b> at least 70% map and the mean score is at least 0.45. <b>Likely selective / incompatible:</b> anything below that. <b>Sterically occluded:</b> the toxin would clash with &alpha;<sub>2</sub>&delta; on that channel. The channel the pose was modeled on is the reference.</p>
+        <p><b>Likely compatible:</b> at least 85% of the contacts map, the mean score is at least 0.75, the critical-contact score is at least 0.65, there are no charge flips, and the toxin does not clash with &alpha;<sub>2</sub>&delta; on that channel. <b>Possible / partial:</b> at least 70% map and the mean score is at least 0.45. <b>Likely selective / incompatible:</b> anything below that. <b>Sterically occluded:</b> the toxin would clash with &alpha;<sub>2</sub>&delta; on that channel. The channel the pose was modeled on is the reference.</p>
+        <p>The calls are read together with the direct comparison of the poses of the same toxin on several channels: a toxin can keep the same site or switch site (about 45&nbsp;&Aring; apart in the figure), and the calls alone do not show that.</p>
       </details>
 
       <div class="sel-example">
@@ -653,6 +617,6 @@
 
   <script src="js/soft_look.js?v=20261228g"></script>
   <script src="js/globe.js?v=20261229p"></script>
-  <script src="js/app.js?v=20261229zze"></script>
+  <script src="js/app.js?v=20261229zzf"></script>
 </body>
 </html>
