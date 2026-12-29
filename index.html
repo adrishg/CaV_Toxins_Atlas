@@ -12,7 +12,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="css/styles.css?v=20261229zzp" />
+  <link rel="stylesheet" href="css/styles.css?v=20261229zzq" />
   <script src="vendor/3Dmol-min.js"></script>
 </head>
 <body>
@@ -27,8 +27,8 @@
       </button>
 
       <nav class="view-nav" aria-label="Primary Views">
-        <button type="button" class="nav-tab" id="nav-tab-welcome" data-view="welcome">Home</button>
-        <button type="button" class="nav-tab" id="nav-tab-overview" data-view="overview">About</button>
+        <button type="button" class="nav-tab" id="nav-tab-welcome" data-view="welcome">Atlas</button>
+        <button type="button" class="nav-tab" id="nav-tab-overview" data-view="overview">Overview</button>
         <button type="button" class="nav-tab" id="nav-tab-taxonomy" data-view="taxonomy">Catalog</button>
         <button type="button" class="nav-tab" id="nav-tab-explorer" data-view="explorer">Explorer</button>
       </nav>
@@ -58,7 +58,7 @@
     <div class="welcome-hero">
       <div class="welcome-copy">
         <h1 class="welcome-title">A structural atlas of<br> human Ca<sub>V</sub>&ndash;peptide<br> toxin complexes</h1>
-        <p class="welcome-lead">Every dot is a modeled complex between a venom peptide and one of the ten human Ca<sub>V</sub> channels. Turn the globe, pick a channel to list its toxins, and select one to open its complex in 3D.</p>
+        <p class="welcome-lead">Voltage-gated calcium channels (Ca<sub>V</sub>) let calcium into cells, and venom peptides can block or tune them. Every dot is a modeled complex between a venom peptide and one of the ten human Ca<sub>V</sub> channels. Turn the globe, pick a channel to list its toxins, and select one to open its complex in 3D.</p>
         <div class="welcome-cta">
           <button type="button" class="welcome-btn welcome-btn-primary" data-view="explorer">Enter the Explorer</button>
           <button type="button" class="welcome-btn" id="welcome-random" title="Open a converged pose chosen at random">Surprise me</button>
@@ -102,9 +102,17 @@
   </section>
 
   <!-- ===================================================================== -->
-  <!-- VIEW 1: ABOUT (id view-overview): what the atlas achieved                             -->
+  <!-- VIEW 1: OVERVIEW (id view-overview): what the atlas achieved                             -->
   <!-- ===================================================================== -->
   <section id="view-overview" class="overview-container" style="display:none;">
+    <section class="card overview-why" aria-labelledby="why-title">
+      <h3 class="overview-section-title" id="why-title">Why these complexes matter</h3>
+      <div class="overview-why-grid">
+        <p>Voltage-gated ion channels open and close with the voltage across a cell membrane. The voltage-gated calcium channels (Ca<sub>V</sub>) are the ones that let calcium in. Humans have ten, Ca<sub>V</sub>1.1 to Ca<sub>V</sub>3.3, and that calcium entry drives muscle contraction, hormone release and neurotransmitter release. The subtypes differ in where they are made and what they do.</p>
+        <p>Many venom peptides block or tune these channels, and one of them, ziconotide, is used to treat severe chronic pain by acting on Ca<sub>V</sub>2.2. Where a peptide sits on the channel shapes what it blocks and whether it can tell one subtype from another, so a model of the complex is worth more than the sequence alone.</p>
+      </div>
+    </section>
+
     <div class="overview-hero card">
       <div class="overview-hero-grid">
         <div class="overview-hero-body">
@@ -223,30 +231,6 @@
         <li><b>Each pose is a hypothesis.</b> Different poses of one toxin on one channel can give different calls, so every row of the table is tied to its pose.</li>
       </ul>
       <p class="tp-links">Each toxin&rsquo;s own page in the Explorer has the full table, the interface score of every pose and a top and side view of where it lands.</p>
-    </section>
-
-    <section class="card overview-closing" aria-label="Paper, code and data">
-      <div class="overview-refs-grid has-logo">
-        <img class="overview-closing-logo" src="assets/cav12-cas-logo.svg" width="210" height="159" alt="Line drawing of a Ca&#8203;V1.2 channel with a toxin bound to it" />
-        <div>
-          <h4 class="overview-refs-title">Paper, code and data</h4>
-          <p class="overview-refs-text">
-            Paper: link coming soon. Code: the notebooks and the full pipeline are on
-            <a href="https://github.com/adrishg/CaV_toxins" target="_blank" rel="noopener">GitHub</a>.
-            Data: this site hosts the converged and the FlexPepDock-validated poses. The full multi-seed Boltz-2 ensembles will be
-            archived on <strong>Hugging Face Datasets</strong> upon manuscript submission.
-          </p>
-          <button type="button" class="welcome-btn welcome-btn-primary overview-closing-cta" data-view="explorer">Explore the atlas</button>
-        </div>
-        <div>
-          <h4 class="overview-refs-title">Key structural and methodological references</h4>
-          <ul class="overview-refs-list">
-            <li><strong>Membrane frame:</strong> Human Ca<sub>V</sub>1.2 (PDB <code>8FD7</code>, <em>z</em> = &plusmn;15 &Aring; bilayer) &amp; Ca<sub>V</sub>3.3 (PDB <code>7WLL</code>).</li>
-            <li><strong>Co-folding and docking:</strong> Boltz-2 multi-seed structure prediction, then OpenMM relaxation and Rosetta FlexPepDock.</li>
-            <li><strong>Cryo-EM benchmarks:</strong> Ca<sub>V</sub>1.2 + Calciseptine (PDB <code>8WE8</code>), Ca<sub>V</sub>2.2 + &omega;-MVIIA (PDB <code>7MIX</code>), Ca<sub>V</sub>3.1 + ProTx-II.</li>
-          </ul>
-        </div>
-      </div>
     </section>
   </section>
 
@@ -597,10 +581,32 @@
 
   <footer class="atlas-footer">
     <div class="atlas-footer-inner">
-      <div>
-        <div class="atlas-footer-title">Human Ca<sub>V</sub> Peptide Toxin Structural Atlas</div>
-        <div class="atlas-footer-text">Citation: manuscript in preparation. Stage 1 and Stage 2 structures are shown here; full Boltz-2 ensembles will be archived on Hugging Face.</div>
+      <div class="atlas-footer-id">
+        <img class="atlas-footer-logo" src="assets/cav12-cas-logo.svg" width="150" height="114" alt="Line drawing of a Ca&#8203;V1.2 channel with a toxin bound to it" />
+        <div>
+          <div class="atlas-footer-title">Human Ca<sub>V</sub> Peptide Toxin Structural Atlas</div>
+          <div class="atlas-footer-text">Citation: manuscript in preparation. Stage 1 and Stage 2 structures are shown here; full Boltz-2 ensembles will be archived on Hugging Face.</div>
+        </div>
       </div>
+      <div class="atlas-footer-col">
+        <h4 class="overview-refs-title">Paper, code and data</h4>
+        <p class="overview-refs-text">
+          Paper: link coming soon. Code: the notebooks and the full pipeline are on
+          <a href="https://github.com/adrishg/CaV_toxins" target="_blank" rel="noopener">GitHub</a>.
+          Data: this site hosts the converged and the FlexPepDock-validated poses. The full multi-seed Boltz-2 ensembles will be
+          archived on <strong>Hugging Face Datasets</strong> upon manuscript submission.
+        </p>
+      </div>
+      <div class="atlas-footer-col">
+        <h4 class="overview-refs-title">Key structural and methodological references</h4>
+        <ul class="overview-refs-list">
+          <li><strong>Membrane frame:</strong> Human Ca<sub>V</sub>1.2 (PDB <code>8FD7</code>, <em>z</em> = &plusmn;15 &Aring; bilayer) &amp; Ca<sub>V</sub>3.3 (PDB <code>7WLL</code>).</li>
+          <li><strong>Co-folding and docking:</strong> Boltz-2 multi-seed structure prediction, then OpenMM relaxation and Rosetta FlexPepDock.</li>
+          <li><strong>Cryo-EM benchmarks:</strong> Ca<sub>V</sub>1.2 + Calciseptine (PDB <code>8WE8</code>), Ca<sub>V</sub>2.2 + &omega;-MVIIA (PDB <code>7MIX</code>), Ca<sub>V</sub>3.1 + ProTx-II.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="atlas-footer-base">
       <div class="atlas-footer-links">
         <a href="https://github.com/adrishg/CaV_toxins" target="_blank" rel="noopener">Analysis code and notebooks</a>
         <span class="status-sep">·</span>
@@ -613,6 +619,6 @@
 
   <script src="js/soft_look.js?v=20261228g"></script>
   <script src="js/globe.js?v=20261229p"></script>
-  <script src="js/app.js?v=20261229zzl"></script>
+  <script src="js/app.js?v=20261229zzm"></script>
 </body>
 </html>

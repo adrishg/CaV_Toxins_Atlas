@@ -745,7 +745,7 @@
     const onToxin = state.view === "explorer" && state.exKind === "toxin" && state.toxinTitle;
     if (detail && !onToxin) state.poseTitle = detail;
     detail = onToxin ? state.toxinTitle : detail || state.poseTitle;
-    const names = { welcome: "", overview: "About", taxonomy: "Catalog", explorer: "Explorer" };
+    const names = { welcome: "", overview: "Overview", taxonomy: "Catalog", explorer: "Explorer" };
     const parts = [];
     if (state.view === "explorer" && detail) parts.push(detail);
     else if (names[state.view]) parts.push(names[state.view]);

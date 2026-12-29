@@ -3837,3 +3837,27 @@ html { scroll-padding-top: 72px; }
 
 /* the funnel keeps a comfortable size when the inspector spans the whole page */
 #insp-funnel-plot { max-width: 540px; margin: 0 auto; }
+
+/* Atlas tab: the globe and the featured stories share the first screen */
+@media (min-width: 1100px) {
+  .welcome-card { padding: 22px 28px; }
+  .welcome-card .globe-stage, .welcome-card .welcome-side { height: clamp(440px, calc(100vh - 372px), 640px); }
+  .welcome-stories { padding-top: 14px; padding-bottom: 14px; }
+}
+
+/* Overview: why the complexes matter */
+.overview-why { padding: 22px 26px; }
+.overview-why .overview-section-title { margin: 0 0 10px; }
+.overview-why-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; }
+.overview-why-grid p { margin: 0; max-width: 62ch; }
+@media (max-width: 860px) { .overview-why-grid { grid-template-columns: 1fr; } }
+
+/* Footer: the credits and references that used to close the Overview */
+.atlas-footer-inner { display: grid; grid-template-columns: minmax(260px, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.4fr); gap: 20px 40px; align-items: start; padding-bottom: 18px; }
+.atlas-footer-id { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.atlas-footer-logo { width: 150px; height: auto; display: block; }
+.atlas-footer-col .overview-refs-title { margin-top: 0; }
+.atlas-footer-col .overview-refs-text a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.atlas-footer-base { max-width: 1640px; margin: 0 auto; padding: 12px 24px 22px; border-top: 1px solid var(--border-light); }
+@media (max-width: 1100px) { .atlas-footer-inner { grid-template-columns: 1fr 1fr; } .atlas-footer-id { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 18px; } }
+@media (max-width: 680px) { .atlas-footer-inner { grid-template-columns: 1fr; } .atlas-footer-id { flex-direction: column; align-items: flex-start; } .atlas-footer-logo { width: 130px; } }
