@@ -3845,24 +3845,20 @@ html { scroll-padding-top: 72px; }
   .welcome-stories { padding-top: 14px; padding-bottom: 14px; }
 }
 
-/* Footer: paper, code and data on one side, the lab on the other, the logo in the middle */
-.atlas-footer-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 24px 56px; align-items: center; padding-bottom: 20px; }
-.atlas-footer-id { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
-.atlas-footer-logo { width: 150px; height: auto; display: block; }
-.atlas-footer-id .atlas-footer-title { margin: 0; }
-.atlas-footer-col .overview-refs-title { margin-top: 0; }
-.atlas-footer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 50ch; font-size: var(--t-body, 13.5px); line-height: 1.5; color: var(--ink-secondary); }
+/* Footer: three short lines each side, the logo in the middle. The gap above it is one even step on every tab. */
+.atlas-footer { margin-top: 0; }
+.welcome, .overview-container { padding-bottom: 24px; }
+#view-explorer { padding-bottom: 20px; }
+.atlas-footer-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px 48px; align-items: center; padding: 16px 24px; }
+.atlas-footer-logo { width: 84px; height: auto; display: block; }
+.atlas-footer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: var(--t-note, 12.5px); line-height: 1.5; color: var(--ink-secondary); }
 .atlas-footer-list b { color: var(--ink); font-weight: 650; }
 .atlas-footer-list a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .atlas-footer-lab { text-align: right; }
-.atlas-footer-lab .overview-refs-text { margin: 0; }
-.atlas-footer-base { max-width: 1640px; margin: 0 auto; padding: 12px 24px 20px; border-top: 1px solid var(--border-light); display: flex; justify-content: center; }
 @media (max-width: 860px) {
-  .atlas-footer-inner { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 18px; }
-  .atlas-footer-id { order: -1; }
+  .atlas-footer-inner { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 12px; }
+  .atlas-footer-logo { order: -1; width: 72px; }
   .atlas-footer-lab { text-align: center; }
-  .atlas-footer-list { max-width: 52ch; text-align: left; }
-  .atlas-footer-logo { width: 130px; }
 }
 
 /* Explorer empty page: a toxin on a channel without a model */
