@@ -251,7 +251,7 @@
 
   function fitSphere() {
     const v = G.viewer;
-    const want = 0.44 * Math.min(v.WIDTH, v.HEIGHT);
+    const want = 0.46 * Math.min(v.WIDTH, v.HEIGHT);
     const o = { x: 0, y: 0, z: 0 };
     for (let pass = 0; pass < 3; pass++) {
       const c = project(v, 0, 0, 0, {});
@@ -449,7 +449,8 @@
     g.lineJoin = "round";
     const placed = [];
     const labelAlpha = Math.max(0, Math.min(1, (e - 0.7) / 0.3));
-    if (labelAlpha > 0) {
+    // Labels only appear with a channel in focus; at rest the globe is dots, and the hovered or toured one is named below.
+    if (labelAlpha > 0 && G.focusToxins) {
       for (let i = order.length - 1; i >= 0; i--) {
         const q = order[i];
         if (!inFocus(q) || q.t01 < (small ? 0.62 : 0.45) || q === hv) continue;
@@ -733,6 +734,7 @@
         chip.type = "button";
         chip.className = "topview-chip";
         chip.setAttribute("aria-label", chName(ch) + ", " + counts[ch] + " poses");
+        chip.title = chName(ch) + " \u00b7 " + counts[ch] + " converged poses";
         chip.innerHTML = '<span class="sw" style="background:' + ctx.channelHex[ch] + '"></span><span>' + ch.replace(/^Cav/, "") + '</span><span class="n">' + counts[ch] + "</span>";
         chip.addEventListener("click", () => {
           if (G.shown.has(ch)) G.shown.delete(ch); else G.shown.add(ch);

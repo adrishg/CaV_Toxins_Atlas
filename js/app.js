@@ -166,6 +166,8 @@
     iptm: "Boltz-2 interface pTM, from 0 to 1: how confident the model is about where the toxin sits relative to the channel. It is a model confidence, not a binding measurement.",
     cluster: "Share of the Boltz-2 models that group into this pose. n is the size of the cluster.",
     minz: "Lowest height of any toxin atom relative to the membrane midplane. The atlas draws the membrane planes at \u00b115 \u00c5, an approximate frame.",
+    frame: "Membrane frame: every channel is aligned to a CaV1.2 structure (8FD7), so the membrane planes sit at z = \u00b115 \u00c5 for all of them. The planes are an approximate frame, not a simulated bilayer.",
+    a2d: "\u03b12\u03b4-1: the auxiliary subunit is predicted together with \u03b11 and the toxin. On CaV1 and CaV2 channels every pose is also checked for a steric clash with the experimental \u03b12\u03b4-1.",
     predicted: "Predicted: a Boltz-2 model of the toxin on the channel that converged across seeds. Docked poses are predicted poses too, so this group includes them.",
     docked: "Docked: a predicted pose refined with Rosetta FlexPepDock whose docking funnel passed (interface RMSD of 2 \u00c5 or less and interface score of \u221215 REU or lower). The structure shown is the top-ranked docked pose (ASBS rank 1).",
     strong: "Strong funnel: a docked pose whose interface score is \u221240 REU or lower, with an interface RMSD of 2 \u00c5 or less.",
@@ -173,6 +175,14 @@
 
   function termHtml(key, label) {
     return '<span class="term" tabindex="0" data-tip="' + escapeHtml(TERMS[key]) + '">' + escapeHtml(label) + "</span>";
+  }
+
+  // "How to read a pose" in the Overview is the same text as the hover boxes, so the two can never disagree.
+  function fillReadingGuide() {
+    const dl = document.getElementById("reading-guide");
+    if (!dl) return;
+    const rows = [["predicted", "Predicted"], ["docked", "Docked"], ["strong", "Strong funnel"], ["isc", "Interface score"], ["rms", "Interface RMSD"], ["iptm", "Boltz-2 ipTM"], ["frame", "Membrane frame"], ["a2d", "\u03b12\u03b4-1"]];
+    dl.innerHTML = rows.map(([k, label]) => "<dt>" + escapeHtml(label) + "</dt><dd>" + escapeHtml(TERMS[k].replace(/^[^:]+: /, "").replace(/^./, (c) => c.toUpperCase())) + "</dd>").join("");
   }
 
   // Static labels in index.html carry data-term; one floating box serves them all, so it is never clipped by a scroll area.
@@ -183,6 +193,10 @@
       el.tabIndex = 0;
       el.dataset.tip = TERMS[el.dataset.term];
     });
+    // The planes and the auxiliary subunit are the two toolbar items whose meaning is not obvious from the name.
+    const bil = document.getElementById("btn-toggle-membrane"), a2d = document.getElementById("btn-toggle-a2d");
+    if (bil) { bil.removeAttribute("title"); bil.dataset.tip = TERMS.frame; }
+    if (a2d) { a2d.removeAttribute("title"); a2d.dataset.tip = TERMS.a2d; }
     const tip = document.createElement("div");
     tip.className = "term-tip";
     tip.setAttribute("role", "tooltip");
@@ -2263,18 +2277,15 @@
   function renderOverlayStrip(pose) {
     const strip = document.getElementById("overlay-strip");
     const chipsEl = document.getElementById("overlay-chips");
-    const btnAll = document.getElementById("btn-overlay-all-isoforms");
     const companions = getCompanionPosesForToxin(pose);
 
     if (companions.length <= 1) {
       chipsEl.innerHTML =
         '<span style="font-size:11.5px;color:var(--ink-muted);">Single converged channel pose in this release</span>';
-      btnAll.style.display = "none";
       strip.style.display = "flex";
       return;
     }
 
-    btnAll.style.display = "inline-flex";
     const otherIds = companions.filter((c) => c.pose_id !== pose.pose_id && !c.is_splice).map((c) => c.pose_id);
     const allActive = otherIds.length > 0 && otherIds.every((id) => state.overlayIds.has(id));
 
@@ -2451,7 +2462,8 @@
         '">' +
         escapeHtml(dsBadge) +
         "</span>" +
-        "</div>";
+        "</div>" +
+        (dsBadge === "Experimental" ? '<p class="ds-strip-note">The disulfide connectivity is experimentally supported. The toxin\u2013channel pose is still a computational model.</p>' : "");
     }
 
     const basis = modeledBasis(pose);
@@ -2793,7 +2805,7 @@
       "<thead><tr><th>Toxin</th><th>Channel</th><th>Domain</th><th>Dist</th><th>Interaction</th></tr></thead>" +
       "<tbody>" +
       rowsHtml +
-      "</tbody></table></div>";
+      '</tbody></table></div><p class="contacts-note">Interaction types are assigned from atom types and distances, not from energies.</p>';
 
     wrap.querySelectorAll("tr[data-contact-idx]").forEach((tr) => {
       tr.addEventListener("click", () => {
@@ -3272,6 +3284,10 @@
       SoftLook.prepareViewer(state.toxinViewer);
     }
     const pose = state.allPosesById.get(poseId);
+    const loadEl = document.createElement("div");
+    loadEl.className = "tp-viewer-loading";
+    loadEl.textContent = "Loading toxin structure\u2026";
+    slot.appendChild(loadEl);
     try {
       const text = await fetchPdbText(pose.pdb_file);
       const lines = text.split("\n").filter((l) => (l.startsWith("ATOM") || l.startsWith("HETATM")) && l[21] === "A");
@@ -3299,8 +3315,10 @@
           (ptms.length ? " Green marks the modified residues: " + escapeHtml(ptms.map((p) => p.label).join(", ")) + "." : "");
       }
     } catch (err) {
-      slot.innerHTML = '<div class="tp-viewer-empty">The structure could not be loaded.</div>';
+      slot.innerHTML = '<div class="tp-viewer-empty">Structure unavailable.</div>';
       console.error("Toxin-only viewer:", err);
+    } finally {
+      loadEl.remove();
     }
   }
 
@@ -3349,6 +3367,7 @@
     return (
       '<div class="sel-wrap"><table class="sel-grid"><thead>' + head + "</thead><tbody>" + body +
       '<tr class="lit-row"><th>Literature activity</th>' + litCells + "</tr></tbody></table></div>" +
+      '<div class="sel-legend" aria-hidden="true"><span>0</span><i class="sel-ramp"></i><span>1</span><em>contact score: how well the contact residues are conserved</em></div>' +
       '<p class="tp-note">Each row is one modeled pose. Each cell scores, from 0 to 1, how well the residues that contact the toxin in that pose are conserved on the channel in the column. A superscript α2δ means the pose would clash with α2δ-1 on that channel. The outlined cell is the channel the pose was modeled on. This compares interfaces; it is not a measurement of selectivity, and the analysis is still being finished.</p>' +
       links
     );
@@ -3473,8 +3492,8 @@
     const chans = [...new Set(list.map((q) => q.ch))];
     const parts = [...bySite.entries()].map(([site, chs]) => "<b>" + escapeHtml(site) + "</b> on " + formatCaVHtml([...chs].sort((a, b) => order(a) - order(b)).map(chName).join(", ")));
     const summary = chans.length === 1
-      ? escapeHtml(name) + " has a converged pose on " + formatCaVHtml(chName(chans[0])) + " only so far: " + parts.join("; ") + "."
-      : escapeHtml(name) + (bySite.size > 1 ? " lands on different sites: " : " lands on the same site everywhere: ") + parts.join("; ") + ".";
+      ? escapeHtml(name) + " has a converged pose on " + formatCaVHtml(chName(chans[0])) + " only so far, at " + parts.join("; ") + "."
+      : "The modeled " + escapeHtml(name) + " poses " + (bySite.size > 1 ? "occupy different sites: " : "occupy the same site on every channel: ") + parts.join("; ") + ".";
 
     box.innerHTML =
       '<h4 class="tp-h">Where it lands, channel by channel</h4>' +
@@ -3644,7 +3663,7 @@
           marker(b.auc_score, "contact score", "is-top") + marker(b.auc_refit, "refit, unseen toxins", "is-bottom") +
           '<span class="sel-end is-lo" style="left:' + at(0.5).toFixed(1) + '%">0.5 chance</span><span class="sel-end is-hi" style="left:100%">1.0 perfect</span>' +
         "</div>" +
-        '<p class="sel-bench-note">Area under the ROC curve.</p>' +
+        '<p class="sel-bench-note">Area under the ROC curve. An exploratory comparison on a small, curated set: the scores and the thresholds still need further evaluation.</p>' +
       "</div>" +
       '<div class="sel-bench-card">' +
         "<h5>Saying which of two channels a toxin prefers</h5>" +
@@ -4038,7 +4057,7 @@
           .sort((a, b) => (b.n_stage2_poses - a.n_stage2_poses) || (b.n_stage1_poses - a.n_stage1_poses));
         const renderChip = (c) => {
           const col = c.n_stage1_poses > 0 ? c.hex_code : "#969696";
-          const titleAttr = c.best_pose_id ? "" : ' title="No converged 3D complex yet. Opens the curated details."';
+          const titleAttr = c.best_pose_id ? "" : ' data-tip="No converged pose yet. Opens the curated details."';
           return (
             '<button type="button" class="rel-chip' +
             (c.best_pose_id ? "" : " is-muted") +
@@ -4616,7 +4635,7 @@
     if (window.ResizeObserver) new ResizeObserver(syncSide).observe(stage);
     window.addEventListener("resize", syncSide);
     const hintEl = document.getElementById("topview-hint");
-    if (hintEl) hintEl.textContent = `Drag the handle to compare with the ${expPoses.length} experimental structures.`;
+    if (hintEl) hintEl.textContent = `Experimental structures \u2194 modeled poses: drag the handle to compare with the ${expPoses.length} experimental complexes.`;
     setSlider(0);
     // A hint for new visitors: the handle sweeps toward the experimental structures twice, then rests where it was.
     let hintRaf = 0;
@@ -5174,6 +5193,7 @@
     setupTopView();
     setupPipelineFigure();
     setupTerms();
+    fillReadingGuide();
     document.addEventListener("keydown", (e) => {
       const gEl = document.getElementById("global-search");
       const searchEl = document.getElementById("search-input");
@@ -5269,15 +5289,6 @@
       document.querySelectorAll(".contacts-table tbody tr").forEach((tr) => tr.classList.remove("active-contact"));
       apply3DStyling();
       orientCamera("side");
-    });
-
-    // Overlay all button in inspector
-    document.getElementById("btn-overlay-all-isoforms").addEventListener("click", async () => {
-      const pose = state.allPosesById.get(state.activePoseId);
-      if (!pose) return;
-      const companions = getCompanionPosesForToxin(pose).filter((c) => c.pose_id !== pose.pose_id && !c.is_splice);
-      const allActive = companions.length > 0 && companions.every((c) => state.overlayIds.has(c.pose_id));
-      await toggleOverlaysInPlace(allActive ? new Set() : new Set(companions.map((c) => c.pose_id)));
     });
 
     const skip = document.getElementById("skip-link");
