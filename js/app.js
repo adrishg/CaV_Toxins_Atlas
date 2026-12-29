@@ -207,6 +207,7 @@
     const show = (el) => {
       if (on === el) return;
       tip.textContent = el.dataset.tip;
+      subscriptTree(tip);
       tip.hidden = false;
       const r = el.getBoundingClientRect();
       const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -270,6 +271,45 @@
 
   // Writes CaV with a subscript V. The result is one inline element, so inside a flex row the text and the subscript
   // stay together instead of becoming separate items with a gap between them.
+  // CaV, alpha-1 and alpha-2-delta are always written with the V, the 1 and the 2 below the line, wherever text lands on the page:
+  // one pass over the text now and over whatever is drawn later. A toxin name that holds alpha-1 (Phalpha1beta) is left as it is.
+  const SUB_RE = /\bCaV(?![A-Za-z])|\u03b12\u03b4|(?<![A-Za-z\u0391-\u03c9])\u03b11(?![0-9A-Za-z\u0391-\u03c9])/g;
+  const SUB_SKIP = "script, style, textarea, input, select, option, svg, sub, sup, [data-nosub], [contenteditable]";
+  function subscriptTextNode(n) {
+    const t = n.nodeValue;
+    SUB_RE.lastIndex = 0;
+    if (!t || !SUB_RE.test(t)) return;
+    const mk = (x) => { const e = document.createElement("sub"); e.textContent = x; return e; };
+    // one inline span, so a flex row with a gap does not pull the pieces apart
+    const frag = document.createElement("span");
+    frag.className = "sbs";
+    let last = 0, m;
+    SUB_RE.lastIndex = 0;
+    while ((m = SUB_RE.exec(t))) {
+      frag.append(t.slice(last, m.index));
+      if (m[0] === "CaV") frag.append("Ca", mk("V"));
+      else if (m[0] === "\u03b12\u03b4") frag.append("\u03b1", mk("2"), "\u03b4");
+      else frag.append("\u03b1", mk("1"));
+      last = m.index + m[0].length;
+    }
+    frag.append(t.slice(last));
+    n.replaceWith(frag);
+  }
+  function subscriptTree(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { if (root.parentElement && !root.parentElement.closest(SUB_SKIP)) subscriptTextNode(root); return; }
+    if (root.nodeType !== 1 || root.closest(SUB_SKIP)) return;
+    const found = [];
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) if (n.parentElement && !n.parentElement.closest(SUB_SKIP)) found.push(n);
+    found.forEach(subscriptTextNode);
+  }
+  function setupSubscripts() {
+    subscriptTree(document.body);
+    new MutationObserver((muts) => muts.forEach((m) => m.addedNodes.forEach(subscriptTree))).observe(document.body, { childList: true, subtree: true });
+  }
+
   function formatCaVHtml(escapedHtml) {
     const text = String(escapedHtml || "");
     const out = text.replace(/\bCa[Vv](?=[0-9.\s–-]|$|[),])/g, "Ca<sub>V</sub>");
@@ -380,6 +420,7 @@
 
   async function init() {
     const viewerEl = document.getElementById("mol-viewer");
+    setupSubscripts();
     SoftLook.installLighting(); // before any viewer is created
     state.viewer = $3Dmol.createViewer(viewerEl, {
       backgroundColor: "#ffffff",

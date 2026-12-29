@@ -3919,11 +3919,8 @@ html { scroll-padding-top: 72px; }
   .welcome-card .welcome-side { height: calc(var(--atlas-h) + 44px); }
 }
 @media (max-width: 1099px) { .welcome-card > .welcome-note { text-align: left; } }
-/* The reserved card space is not left blank while nothing is picked */
-@media (min-width: 961px) {
-  .welcome-card .globe-sel.is-idle { visibility: visible; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--border-strong, #d4d4d8); border-radius: var(--radius-md); }
-  .welcome-card .globe-sel.is-idle::before { content: "Hover or pick a toxin to see its card here"; max-width: 22ch; text-align: center; font-size: var(--t-note, 12.5px); line-height: 1.5; color: var(--ink-muted); }
-}
+/* No card slot while nothing is picked: the list fills the panel and shrinks inside it when a toxin card appears, so the globe and the page never move. */
+.welcome-card .globe-sel.is-idle { display: none; }
 .reading-figure { margin: 6px 0 12px; }
 .reading-figure img { display: block; width: 100%; height: auto; }
 .reading-closing { margin: 14px 0 0; font-size: var(--t-note, 12.5px); color: var(--ink-muted); }
@@ -3936,3 +3933,4 @@ html { scroll-padding-top: 72px; }
 .drawer-head .badge-channel { flex: none; white-space: nowrap; }
 .drawer-note { display: block; flex-basis: 100%; margin-top: 2px; font-size: var(--t-note, 12.5px); font-weight: 400; color: var(--ink-muted); }
 .drawer-head { flex-wrap: wrap; row-gap: 4px; }
+.sbs { display: inline; }
