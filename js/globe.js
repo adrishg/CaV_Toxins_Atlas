@@ -532,12 +532,13 @@
       tip.hidden = true;
       return;
     }
-    const stageLine = q.exp ? "Experimental structure · PDB " + q.pdb + " · " + q.res + " Å" : q.rk === 1 ? (q.s2 ? "Docked" : "Predicted") : "Second pose (bimodal)";
+    // Three rows of one size for every toxin: who (id and state), its name on one line, and where it sits.
+    const state = q.exp ? "Experimental" : q.rk > 1 ? "2nd pose" : q.s2 ? "Docked" : "Predicted";
+    const where = q.exp ? "PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5" : q.site || "";
     tip.innerHTML =
-      '<div class="gt-name"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gt-text"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + "</span></div>" +
-      '<div class="gt-meta">' + ctx.cavHtml(chName(q.ch)) + (q.site && !q.exp ? " · " + ctx.escapeHtml(q.site) : "") + "</div>" +
-      '<div class="gt-meta">' + ctx.escapeHtml(stageLine) + "</div>" +
-      '<div class="gt-go">' + "Click to select" + "</div>";
+      '<div class="gt-top"><span class="gt-id"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + '</b></span><span class="gt-state">' + state + "</span></div>" +
+      '<div class="gt-title">' + ctx.escapeHtml(ctx.shortName ? ctx.shortName(q.name) : q.name) + "</div>" +
+      '<div class="gt-foot"><span class="gt-meta">' + ctx.cavHtml(chName(q.ch)) + (where ? " \u00b7 " + ctx.escapeHtml(where) : "") + '</span><span class="gt-go">Select \u203a</span></div>';
     tip.hidden = false;
   }
 

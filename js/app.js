@@ -946,6 +946,7 @@
       escapeHtml,
       pillHtml: (sp) => formatCaVHtml(escapeHtml(sp.pill)),
       cavHtml: (text) => formatCaVHtml(escapeHtml(text)),
+      shortName: shortToxinName,
       openPose: (id) => revealPose(id),
       openSpotlight: (id) => {
         setExplorerMode("pose");
