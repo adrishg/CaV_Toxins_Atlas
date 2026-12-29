@@ -3479,7 +3479,8 @@ kbd {
 .sw-item:hover, .sw-item:focus-visible { background: var(--bg-hover); }
 .sw-item.is-current { background: var(--bg-subtle, #f4f4f5); box-shadow: inset 2px 0 0 var(--ink); }
 .sw-item[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }
-.sw-item[aria-disabled="true"] .sw-dot { background: transparent !important; border-color: var(--border-strong); }
+.sw-item.is-off { color: var(--ink-muted); }
+.sw-item[aria-disabled="true"] .sw-dot, .sw-item.is-off .sw-dot { background: transparent !important; border-color: var(--border-strong); }
 .sw-item-main { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sw-item-note { flex: none; font-size: 11.5px; color: var(--ink-muted); }
 .sw-none { padding: 10px 8px; font-size: 12.5px; color: var(--ink-muted); }

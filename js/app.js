@@ -543,14 +543,24 @@
         text: (t.id + " " + t.name).toLowerCase().replace(/[^a-z0-9]+/g, " "),
       }));
     } else if (kind === "toxin") {
+      // Two-way filter: the toxins that have a complex on the open channel come first; the others stay in the list, drawn empty, and open on their own first channel.
       search = true;
-      items = sw.toxins.map((t) => ({
-        key: t.id,
-        html: '<span class="sw-dot" style="background:' + escapeHtml(t.color || "#71717a") + '"></span><b>' + escapeHtml(t.id) + '</b> <span class="sw-name">' + escapeHtml(shortToxinName(t.name)) + "</span>",
-        note: t.channels + (t.channels === 1 ? " channel" : " channels"),
-        selected: t.id === pose.toxin_id,
-        text: (t.id + " " + t.name).toLowerCase().replace(/[^a-z0-9]+/g, " "),
-      }));
+      const on = (t) => (sw.byTC.get(t.id + "|" + pose.channel) || []).length;
+      const mk = (t) => {
+        const n = on(t);
+        return {
+          key: t.id,
+          html: '<span class="sw-dot" style="background:' + escapeHtml(t.color || "#71717a") + '"></span><b>' + escapeHtml(t.id) + '</b> <span class="sw-name">' + escapeHtml(shortToxinName(t.name)) + "</span>",
+          note: n ? n + (n === 1 ? " pose" : " poses") : "not on " + chLabel(pose.channel),
+          off: !n,
+          title: n ? "" : "No complex of this toxin on " + chLabel(pose.channel) + "; it opens on its first channel",
+          selected: t.id === pose.toxin_id,
+          text: (t.id + " " + t.name).toLowerCase().replace(/[^a-z0-9]+/g, " "),
+        };
+      };
+      items = [...sw.toxins.filter((t) => on(t)).map(mk), ...sw.toxins.filter((t) => !on(t)).map(mk)];
+      const have = sw.toxins.filter((t) => on(t)).length;
+      head = "Toxins on " + chLabel(pose.channel) + " \u00b7 " + have + " of " + sw.toxins.length;
     } else if (kind === "channel") {
       head = "Channel for " + pose.toxin_id;
       items = CH_ORDER.map((ch) => {
@@ -574,7 +584,7 @@
       (head ? '<div class="sw-head">' + escapeHtml(head) + "</div>" : "") +
       (search ? '<input type="search" class="sw-search" placeholder="Find a toxin" aria-label="Find a toxin" autocomplete="off" />' : "") +
       '<div class="sw-list" role="listbox">' +
-      items.map((it, i) => '<button type="button" role="option" class="sw-item' + (it.selected ? " is-current" : "") + '" data-i="' + i + '" aria-selected="' + (it.selected ? "true" : "false") + '"' + (it.disabled ? ' aria-disabled="true"' : "") + ' tabindex="-1"><span class="sw-item-main">' + it.html + '</span><span class="sw-item-note">' + escapeHtml(it.note || "") + "</span></button>").join("") +
+      items.map((it, i) => '<button type="button" role="option" class="sw-item' + (it.selected ? " is-current" : "") + (it.off ? " is-off" : "") + '" data-i="' + i + '"' + (it.title ? ' title="' + escapeHtml(it.title) + '"' : "") + ' aria-selected="' + (it.selected ? "true" : "false") + '"' + (it.disabled ? ' aria-disabled="true"' : "") + ' tabindex="-1"><span class="sw-item-main">' + it.html + '</span><span class="sw-item-note">' + escapeHtml(it.note || "") + "</span></button>").join("") +
       '</div><div class="sw-none" hidden>No toxin matches.</div>';
     btn.parentElement.appendChild(menu);
     btn.setAttribute("aria-expanded", "true");
