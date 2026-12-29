@@ -372,6 +372,14 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
 
+  // #pair=T001~Cav1.1 : a toxin on a channel where it has not been modeled (the Explorer's empty page)
+  function readPairFromHash() {
+    const m = /[#&]pair=([^&]+)/.exec(location.hash);
+    if (!m) return null;
+    const [toxin_id, channel] = decodeURIComponent(m[1]).split("~");
+    return toxin_id && channel ? { toxin_id, channel } : null;
+  }
+
   function readToxinFromHash() {
     const m = /[#&]toxin=([^&]+)/.exec(location.hash);
     return m ? decodeURIComponent(m[1]) : null;
@@ -383,6 +391,7 @@
     if (state.view === "taxonomy") return "#catalog";
     if (state.view === "explorer") {
       if (state.exKind === "toxin" && state.exToxinId) return "#toxin=" + encodeURIComponent(state.exToxinId);
+      if (state.explorerMode === "pose" && !state.routePoseId && state.routePair) return "#pair=" + encodeURIComponent(state.routePair.toxin_id + "~" + state.routePair.channel);
       return state.explorerMode === "pose" && state.routePoseId ? "#pose=" + encodeURIComponent(state.routePoseId) : "#explorer";
     }
     return "";
@@ -407,6 +416,7 @@
     const h = location.hash;
     const id = readPoseFromHash();
     const toxinId = readToxinFromHash();
+    const pair = readPairFromHash();
     state.applyingRoute = true;
     clearTimeout(state.routeTimer);
     state.routeTimer = setTimeout(() => { state.applyingRoute = false; }, 120);
@@ -417,6 +427,10 @@
       const same = state.view === "explorer" && state.explorerMode === "pose" && state.routePoseId === id;
       if (state.allPosesById.has(id)) { if (!same) revealPose(id); }
       else { switchView("welcome"); showRouteNotice(id); }
+    } else if (pair) {
+      const same = state.view === "explorer" && state.routePair && state.routePair.toxin_id === pair.toxin_id && state.routePair.channel === pair.channel;
+      if (swData().byToxin.has(pair.toxin_id) && CH_ORDER.includes(pair.channel)) { if (!same) openEmptyPair(pair.toxin_id, pair.channel); }
+      else { switchView("welcome"); showRouteNotice(pair.toxin_id + " on " + pair.channel); }
     } else if (h === "#about" || h === "#overview") switchView("overview");
     else if (h === "#catalog") switchView("taxonomy");
     else if (h === "#explorer") switchView("explorer");
@@ -543,7 +557,7 @@
         text: (t.id + " " + t.name).toLowerCase().replace(/[^a-z0-9]+/g, " "),
       }));
     } else if (kind === "toxin") {
-      // Two-way filter: the toxins that have a complex on the open channel come first; the others stay in the list, drawn empty, and open on their own first channel.
+      // Two-way filter: the toxins that have a complex on the open channel come first; the others stay in the list, drawn empty, and open an empty page for that pair.
       search = true;
       const on = (t) => (sw.byTC.get(t.id + "|" + pose.channel) || []).length;
       const mk = (t) => {
@@ -553,7 +567,7 @@
           html: '<span class="sw-dot" style="background:' + escapeHtml(t.color || "#71717a") + '"></span><b>' + escapeHtml(t.id) + '</b> <span class="sw-name">' + escapeHtml(shortToxinName(t.name)) + "</span>",
           note: n ? n + (n === 1 ? " pose" : " poses") : "not on " + chLabel(pose.channel),
           off: !n,
-          title: n ? "" : "No complex of this toxin on " + chLabel(pose.channel) + "; it opens on its first channel",
+          title: n ? "" : "No model of this toxin on " + chLabel(pose.channel) + " yet",
           selected: t.id === pose.toxin_id,
           text: (t.id + " " + t.name).toLowerCase().replace(/[^a-z0-9]+/g, " "),
         };
@@ -568,8 +582,9 @@
         return {
           key: ch,
           html: '<span class="sw-dot" style="background:' + escapeHtml(ISOFORM_DISPLAY_HEX[ch] || "#71717a") + '"></span><span>' + formatCaVHtml(escapeHtml(chLabel(ch))) + "</span>",
-          note: n ? n + (n === 1 ? " pose" : " poses") : "no complex",
-          disabled: !n,
+          note: n ? n + (n === 1 ? " pose" : " poses") : "not modeled",
+          off: !n,
+          title: n ? "" : "No model of " + pose.toxin_id + " on " + chLabel(ch) + " yet",
           selected: ch === pose.channel,
         };
       });
@@ -598,9 +613,13 @@
       if (inToxin) { if (it.key !== state.exToxinId) openToxinPanel(it.key); else btn.focus(); return; }
       const cur = state.swPose;
       let target = null;
-      if (kind === "toxin") target = swBestPose(it.key, cur.channel);
-      else if (kind === "channel") target = (sw.byTC.get(cur.toxin_id + "|" + it.key) || [])[0];
-      else target = state.allPosesById.get(it.key);
+      if (kind === "toxin") {
+        target = (sw.byTC.get(it.key + "|" + cur.channel) || [])[0];
+        if (!target) { openEmptyPair(it.key, cur.channel); return; }
+      } else if (kind === "channel") {
+        target = (sw.byTC.get(cur.toxin_id + "|" + it.key) || [])[0];
+        if (!target) { openEmptyPair(cur.toxin_id, it.key); return; }
+      } else target = state.allPosesById.get(it.key);
       if (target && target.pose_id !== cur.pose_id) revealPose(target.pose_id);
       else btn.focus();
     };
@@ -658,6 +677,11 @@
         sw.byToxin.get(t).filter((q) => !q.is_exp).sort((a, b) => CH_ORDER.indexOf(a.channel) - CH_ORDER.indexOf(b.channel) || sw.rankOf(a) - sw.rankOf(b)).forEach((q) => state._stepKeys.push(q.pose_id));
       });
     }
+    if (pose.is_empty) {
+      // a toxin on a channel without a model: Prev and Next move on from the modeled poses of the same toxin
+      const same = state._stepKeys.filter((k) => state.allPosesById.get(k).toxin_id === pose.toxin_id);
+      return { keys: state._stepKeys, i: same.length ? state._stepKeys.indexOf(same[same.length - 1]) : -1, n: state._stepKeys.length, word: "Complex", empty: true };
+    }
     if (pose.is_exp) {
       // not one of the numbered complexes: Prev and Next move on from the modeled poses of the same toxin and channel
       const same = state._stepKeys.filter((k) => { const q = state.allPosesById.get(k); return q.toxin_id === pose.toxin_id && q.channel === pose.channel; });
@@ -670,7 +694,7 @@
     const label = document.getElementById("pose-step-label");
     if (!label) return;
     const s = stepList();
-    label.textContent = s && s.exp ? "Experimental structure" : s && s.i >= 0 ? s.word + " " + (s.i + 1) + " of " + s.n : "";
+    label.textContent = s && s.empty ? "No model on this channel" : s && s.exp ? "Experimental structure" : s && s.i >= 0 ? s.word + " " + (s.i + 1) + " of " + s.n : "";
     label.title = s && s.i >= 0 ? (s.word === "Toxin" ? "Toxins of the catalog, in order" : "Modeled complexes, by toxin and then by channel") : "";
     ["btn-pose-prev", "btn-pose-next"].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = !s || s.n < 2; });
   }
@@ -719,6 +743,7 @@
     }
     if (state.exKind !== "toxin") return;
     const last = state.swPose && state.swPose.toxin_id === state.exToxinId ? state.swPose : null;
+    if (last && last.is_empty) { openEmptyPair(last.toxin_id, last.channel); return; }
     const target = last || swBestPose(state.exToxinId, state.swPose && state.swPose.channel);
     if (target) revealPose(target.pose_id);
   }
@@ -1304,11 +1329,13 @@
     await loadPoseScene(poseId, new Set(), "side");
   }
 
-  function showViewerEmpty(title, text) {
+  function showViewerEmpty(title, text, actionsHtml) {
     const box = document.getElementById("viewer-empty");
     if (!box) return;
     document.getElementById("viewer-empty-title").textContent = title;
     document.getElementById("viewer-empty-text").textContent = text;
+    const act = document.getElementById("viewer-empty-actions");
+    if (act) act.innerHTML = actionsHtml || "";
     box.hidden = false;
   }
 
@@ -1327,6 +1354,7 @@
       if (state.viewer) state.viewer.removeAllModels();
       state.activePoseId = null;
       state.routePoseId = null;
+      state.routePair = null;
       queueRoute();
       // Drop the previous spotlight banner and pose heading so they cannot contradict this toxin
       clearSpotlightBanner();
@@ -1369,6 +1397,7 @@
     const pose = state.allPosesById.get(primaryPoseId);
     if (!pose) return;
     hideViewerEmpty();
+    state.routePair = null;
     state.routePoseId = primaryPoseId;
     queueRoute();
 
@@ -2487,7 +2516,7 @@
       (outside ? " " + outside + " decoys fall outside the axes and are not drawn." : "") + "</p>";
   }
 
-  function renderUnconvergedInspector(catItem) {
+  function renderUnconvergedInspector(catItem, pairNote) {
     if (!catItem) return;
     const fsec = document.getElementById("insp-funnel");
     if (fsec) { fsec.hidden = true; state.funnelFor = null; state.funnelPose = null; }
@@ -2502,7 +2531,7 @@
     for (const id of ["m-isc", "m-rmsbb", "m-bsa", "m-iptm", "m-cfrac", "m-minz"]) {
       document.getElementById(id).textContent = "--";
     }
-    document.getElementById("m-isc-note").textContent = catItem.status_tier;
+    document.getElementById("m-isc-note").textContent = pairNote ? "no model on this channel" : catItem.status_tier;
 
     renderSequenceTiles(catItem, null);
     renderInspectorReferences(catItem);
@@ -2521,10 +2550,9 @@
       .join("");
 
     document.getElementById("contacts-section-title").textContent = "Residue contact network (< 4.5 Å)";
-    document.getElementById("insp-contacts-container").innerHTML =
-      '<div class="empty-notice">No converged 3D complex structure in the current Stage 1 set (' +
-      escapeHtml(catItem.status_tier) +
-      ").</div>";
+    document.getElementById("insp-contacts-container").innerHTML = pairNote
+      ? '<div class="empty-notice">' + escapeHtml(pairNote) + "</div>"
+      : '<div class="empty-notice">No converged 3D complex structure in the current Stage 1 set (' + escapeHtml(catItem.status_tier) + ").</div>";
   }
 
   function renderSequenceTiles(tMeta, contactData) {
@@ -4144,6 +4172,48 @@
     await selectPose(poseId);
   }
 
+  // A toxin on a channel where it has not been modeled. The switcher still works both ways, the page says so, offers the Colab
+  // that builds the complex and lists the channels where the toxin does have one.
+  const ICON_COLAB = '<svg class="ico ico-colab" viewBox="-2 0 28 24" aria-hidden="true"><path fill="#e8710a" d="M1.977,16.77c-2.667-2.277-2.605-7.079,0-9.357C2.919,8.057,3.522,9.075,4.49,9.691c-1.152,1.6-1.146,3.201-0.004,4.803C3.522,15.111,2.918,16.126,1.977,16.77z"/><path fill="#f9ab00" d="M12.257,17.114c-1.767-1.633-2.485-3.658-2.118-6.02c0.451-2.91,2.139-4.893,4.946-5.678c2.565-0.718,4.964-0.217,6.878,1.819c-0.884,0.743-1.707,1.547-2.434,2.446C18.488,8.827,17.319,8.435,16,8.856c-2.404,0.767-3.046,3.241-1.494,5.644c-0.241,0.275-0.493,0.541-0.721,0.826C13.295,15.939,12.511,16.3,12.257,17.114z"/><path fill="#e8710a" d="M19.529,9.682c0.727-0.899,1.55-1.703,2.434-2.446c2.703,2.783,2.701,7.031-0.005,9.764c-2.648,2.674-6.936,2.725-9.701,0.115c0.254-0.814,1.038-1.175,1.528-1.788c0.228-0.285,0.48-0.552,0.721-0.826c1.053,0.916,2.254,1.268,3.6,0.83C20.502,14.551,21.151,11.927,19.529,9.682z"/><path fill="#f9ab00" d="M4.49,9.691C3.522,9.075,2.919,8.057,1.977,7.413c2.209-2.398,5.721-2.942,8.476-1.355c0.555,0.32,0.719,0.606,0.285,1.128c-0.157,0.188-0.258,0.422-0.391,0.631c-0.299,0.47-0.509,1.067-0.929,1.371C8.933,9.539,8.523,8.847,8.021,8.746C6.673,8.475,5.509,8.787,4.49,9.691z"/><path fill="#f9ab00" d="M1.977,16.77c0.941-0.644,1.545-1.659,2.509-2.277c1.373,1.152,2.85,1.433,4.45,0.499c0.332-0.194,0.503-0.088,0.673,0.19c0.386,0.635,0.753,1.285,1.181,1.89c0.34,0.48,0.222,0.715-0.253,1.006C7.84,19.73,4.205,19.188,1.977,16.77z"/></svg>';
+  const COLAB_COMPLEX = "https://colab.research.google.com/github/adrishg/CaV_toxins/blob/main/colab/CaV_Toxin_Complex_Boltz2.ipynb";
+  function openEmptyPair(toxinId, channel) {
+    const sw = swData();
+    const tox = sw.toxins.find((t) => t.id === toxinId);
+    if (!tox || !CH_ORDER.includes(channel)) return;
+    clearSpotlightBanner();
+    ++state.renderToken; // a pose still loading must not draw over this page
+    const loading = document.getElementById("viewer-loading");
+    if (loading) loading.classList.remove("visible");
+    state.routePair = { toxin_id: toxinId, channel };
+    state.routePoseId = null;
+    state.activePoseId = null;
+    state.activeCatalogToxinId = null;
+    state.swPose = { pose_id: null, toxin_id: toxinId, channel, toxin_name: tox.name, hex_code: tox.color, is_empty: true };
+    switchView("explorer", { pose: true });
+    setExplorerMode("pose");
+    if (state.viewer) { state.viewer.removeAllModels(); state.viewer.render(); }
+    const label = tox.id + " " + shortToxinName(tox.name);
+    const ch = chLabel(channel);
+    document.getElementById("vp-title").textContent = label + " \u00b7 no model on " + ch;
+    document.getElementById("vp-subtitle").textContent = "Not modeled on this channel yet";
+    document.getElementById("vp-badges").innerHTML = "";
+    document.getElementById("viewer-legend").innerHTML = "";
+    document.getElementById("vp-swatch").style.background = tox.color || "#721f81";
+    const have = CH_ORDER.filter((c) => (sw.byTC.get(toxinId + "|" + c) || []).length);
+    const chips = have.map((c) => '<button type="button" class="btn-tool" data-open-pose="' + escapeHtml(sw.byTC.get(toxinId + "|" + c)[0].pose_id) + '">Open on ' + formatCaVHtml(escapeHtml(chLabel(c))) + "</button>").join("");
+    showViewerEmpty(
+      label + " has no model on " + ch + " yet",
+      "The atlas holds " + shortToxinName(tox.name) + " on " + (have.length ? have.map(chLabel).reduce((a, b, i, arr) => a + (i === arr.length - 1 ? " and " : ", ") + b) : "no channel") + ". You can model this pair yourself in Colab.",
+      '<a class="welcome-btn welcome-btn-primary" href="' + COLAB_COMPLEX + '" target="_blank" rel="noopener">' + ICON_COLAB + "Model it in Colab</a>" + chips
+    );
+    const act = document.getElementById("viewer-empty-actions");
+    if (act) act.onclick = (e) => { const b = e.target.closest("[data-open-pose]"); if (b) revealPose(b.getAttribute("data-open-pose")); };
+    const cat = (state.atlas.catalog || []).find((c) => c.toxin_id === toxinId);
+    renderUnconvergedInspector(cat, "No model of " + label + " on " + ch + ", so there are no contacts to list.");
+    setPageTitle(label + " on " + ch);
+    highlightSelectedTableRow();
+  }
+
   // Show the Explorer from the top of the page.
   function goToExplorer() {
     switchView("explorer", { pose: true });
@@ -4696,7 +4766,6 @@
     if (!stage || !wrap || !card) return;
 
     const REPO = "https://github.com/adrishg/CaV_toxins";
-    const ICON_COLAB = '<svg class="ico ico-colab" viewBox="-2 0 28 24" aria-hidden="true"><path fill="#e8710a" d="M1.977,16.77c-2.667-2.277-2.605-7.079,0-9.357C2.919,8.057,3.522,9.075,4.49,9.691c-1.152,1.6-1.146,3.201-0.004,4.803C3.522,15.111,2.918,16.126,1.977,16.77z"/><path fill="#f9ab00" d="M12.257,17.114c-1.767-1.633-2.485-3.658-2.118-6.02c0.451-2.91,2.139-4.893,4.946-5.678c2.565-0.718,4.964-0.217,6.878,1.819c-0.884,0.743-1.707,1.547-2.434,2.446C18.488,8.827,17.319,8.435,16,8.856c-2.404,0.767-3.046,3.241-1.494,5.644c-0.241,0.275-0.493,0.541-0.721,0.826C13.295,15.939,12.511,16.3,12.257,17.114z"/><path fill="#e8710a" d="M19.529,9.682c0.727-0.899,1.55-1.703,2.434-2.446c2.703,2.783,2.701,7.031-0.005,9.764c-2.648,2.674-6.936,2.725-9.701,0.115c0.254-0.814,1.038-1.175,1.528-1.788c0.228-0.285,0.48-0.552,0.721-0.826c1.053,0.916,2.254,1.268,3.6,0.83C20.502,14.551,21.151,11.927,19.529,9.682z"/><path fill="#f9ab00" d="M4.49,9.691C3.522,9.075,2.919,8.057,1.977,7.413c2.209-2.398,5.721-2.942,8.476-1.355c0.555,0.32,0.719,0.606,0.285,1.128c-0.157,0.188-0.258,0.422-0.391,0.631c-0.299,0.47-0.509,1.067-0.929,1.371C8.933,9.539,8.523,8.847,8.021,8.746C6.673,8.475,5.509,8.787,4.49,9.691z"/><path fill="#f9ab00" d="M1.977,16.77c0.941-0.644,1.545-1.659,2.509-2.277c1.373,1.152,2.85,1.433,4.45,0.499c0.332-0.194,0.503-0.088,0.673,0.19c0.386,0.635,0.753,1.285,1.181,1.89c0.34,0.48,0.222,0.715-0.253,1.006C7.84,19.73,4.205,19.188,1.977,16.77z"/></svg>';
     const ICON_GH = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
     const ICON_HF = (document.querySelector(".header-soon .ico-hf") || { outerHTML: "" }).outerHTML;
     const NB = {

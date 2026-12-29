@@ -3863,3 +3863,9 @@ html { scroll-padding-top: 72px; }
   .atlas-footer-data .overview-refs-text { max-width: 52ch; }
   .atlas-footer-logo { width: 130px; }
 }
+
+/* Explorer empty page: a toxin on a channel without a model */
+.viewer-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.viewer-empty-actions:empty { display: none; }
+.viewer-empty-actions .welcome-btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.viewer-empty-actions .welcome-btn .ico-colab { width: 19px; height: 16px; }
