@@ -3946,3 +3946,12 @@ html { scroll-padding-top: 72px; }
 .globe-tip .gt-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 11.5px; line-height: 1.3; color: var(--ink-secondary); }
 .globe-tip .gt-foot .gt-meta { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .globe-tip .gt-foot .gt-go { flex: none; margin: 0; color: var(--ink-muted); }
+
+/* The selected-toxin card: one size whatever the name, the name on one line (the full one is its tooltip), buttons always at the bottom */
+.welcome-card .globe-sel { height: 142px; min-height: 142px; display: flex; flex-direction: column; gap: 3px; }
+.globe-sel .gs-name { align-items: center; }
+.globe-sel .gs-name .gt-dot { margin-top: 0; }
+.globe-sel .gs-title { display: block; flex: 1 1 auto; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: unset; -webkit-box-orient: unset; }
+.globe-sel .gs-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.globe-sel .gs-actions { margin-top: auto; }
+@media (max-width: 960px) { .welcome-card .globe-sel { height: auto; min-height: 0; } .globe-sel .gs-actions { margin-top: 8px; } }

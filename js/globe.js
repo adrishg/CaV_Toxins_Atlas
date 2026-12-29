@@ -634,7 +634,7 @@
     }
     box.classList.remove("is-idle");
     box.innerHTML =
-      '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gs-title">' + ctx.escapeHtml(q.name) + "</span></div>" +
+      '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gs-title" title="' + ctx.escapeHtml(q.name) + '">' + ctx.escapeHtml(ctx.shortName ? ctx.shortName(q.name) : q.name) + "</span></div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(q.t) + " \u00b7 " + ctx.cavHtml(chName(q.ch)) + " \u00b7 " + (q.exp ? "experimental structure" : q.rk === 1 ? "dominant pose" : "second pose (bimodal)") + "</div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(q.exp ? "PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5 cryo-EM" : (q.site ? q.site + " \u00b7 " : "") + (q.s2 ? "docked with FlexPepDock" : "predicted with Boltz-2")) + "</div>" +
       '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>';
