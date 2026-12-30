@@ -168,7 +168,7 @@
     iptm: "Boltz-2 interface pTM, from 0 to 1: how confident the model is about where the toxin sits relative to the channel. It is a model confidence, not a binding measurement.",
     cluster: "Share of the Boltz-2 models that group into this pose. n is the size of the cluster.",
     minz: "Lowest height of any toxin atom relative to the membrane midplane. The atlas draws the membrane planes at \u00b115 \u00c5, an approximate frame.",
-    frame: "Membrane frame: every channel is aligned to a CaV1.2 structure (8FD7), so the membrane planes sit at z = \u00b115 \u00c5 for all of them. The planes are an approximate frame, not a simulated bilayer.",
+    frame: "Approximate membrane planes at z = \u00b115 \u00c5, not a simulated bilayer.",
     a2d: "\u03b12\u03b4-1: the auxiliary subunit is predicted together with \u03b11 and the toxin. On CaV1 and CaV2 channels every pose is also checked for a steric clash with the experimental \u03b12\u03b4-1.",
     predicted: "Predicted: a Boltz-2 model of the toxin on the channel that converged across seeds. Docked poses are predicted poses too, so this group includes them.",
     docked: "Docked: a predicted pose refined with Rosetta FlexPepDock whose docking funnel passed (interface RMSD of 2 \u00c5 or less and interface score of \u221215 REU or lower). The structure shown is the top-ranked docked pose (ASBS rank 1).",
@@ -183,7 +183,7 @@
   function fillReadingGuide() {
     const dl = document.getElementById("reading-guide");
     if (!dl) return;
-    const rows = [["predicted", "Predicted"], ["docked", "Docked"], ["strong", "Strong funnel"], ["isc", "Interface score"], ["rms", "Interface RMSD"], ["iptm", "Boltz-2 ipTM"], ["frame", "Membrane frame"], ["a2d", "\u03b12\u03b4-1"]];
+    const rows = [["predicted", "Predicted"], ["docked", "Docked"], ["strong", "Strong funnel"], ["isc", "Interface score"], ["rms", "Interface RMSD"], ["iptm", "Boltz-2 ipTM"], ["a2d", "\u03b12\u03b4-1"]];
     dl.innerHTML = rows.map(([k, label]) => '<div class="reading-item"><dt>' + escapeHtml(label) + "</dt><dd>" + escapeHtml(TERMS[k].replace(/^[^:]+: /, "").replace(/^./, (c) => c.toUpperCase())) + "</dd></div>").join("");
   }
 
