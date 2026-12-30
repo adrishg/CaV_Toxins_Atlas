@@ -19,19 +19,21 @@
     "EXP": "#2D3748",
   };
 
-  const DOMAIN_COLORS = {
-    "Pore": "#6A3D9A",
-    "VSD-I": "#2B7BBA",
-    "VSD-II": "#159A88",
-    "VSD-III": "#D97724",
-    "VSD-IV": "#C83E73",
+  // Channel coloring: cool pastels (blue, teal, green, sand) so they never compete with the magma toxins (no pink, no purple).
+  // VSD-I..IV share the tint of repeats I..IV, so one color always means one repeat; the pore is a light slate.
+  const REPEAT_COLORS = {
+    "I": "#86B1E3",
+    "II": "#72CBBF",
+    "III": "#BDDEA1",
+    "IV": "#E8C468",
   };
 
-  const REPEAT_COLORS = {
-    "I": "#3B66B2",
-    "II": "#159A88",
-    "III": "#D97724",
-    "IV": "#B73779",
+  const DOMAIN_COLORS = {
+    "Pore": "#8FA1B3",
+    "VSD-I": REPEAT_COLORS["I"],
+    "VSD-II": REPEAT_COLORS["II"],
+    "VSD-III": REPEAT_COLORS["III"],
+    "VSD-IV": REPEAT_COLORS["IV"],
   };
 
   const ALPHA1_NEUTRAL = "#334155";
