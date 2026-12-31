@@ -533,7 +533,7 @@
       return;
     }
     // Three rows of one size for every toxin: who (id and state), its name on one line, and where it sits.
-    const state = q.exp ? "Experimental" : q.rk > 1 ? "2nd pose" : q.s2 ? "Docked" : "Predicted";
+    const state = q.exp ? "Experimental" : q.rk > 1 ? "pose 2" : q.s2 ? "Docked" : "Predicted";
     const where = q.exp ? "PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5" : q.site || "";
     tip.innerHTML =
       '<div class="gt-top"><span class="gt-id"><span class="gt-dot" style="background:' + q.color + '"></span><b>' + ctx.escapeHtml(q.t) + '</b></span><span class="gt-state">' + state + "</span></div>" +
@@ -608,8 +608,8 @@
   }
 
   // ---- selection and the side panel ---------------------------------------
-  const stageLabel = (q) => (q.exp ? "Experimental structure \u00b7 PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5" : q.rk === 1 ? (q.s2 ? "Docked" : "Predicted") : "Second pose (bimodal)");
-  const stageShort = (q) => (q.exp ? "PDB " + q.pdb : q.rk === 1 ? (q.s2 ? "Docked" : "Predicted") : "2nd pose");
+  const stageLabel = (q) => (q.exp ? "Experimental structure \u00b7 PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5" : q.rk === 1 ? (q.s2 ? "Docked" : "Predicted") : "Pose 2 (bimodal)");
+  const stageShort = (q) => (q.exp ? "PDB " + q.pdb : q.rk === 1 ? (q.s2 ? "Docked" : "Predicted") : "pose 2");
 
   function pin(q) {
     G.pinned = q || null;
@@ -635,7 +635,7 @@
     box.classList.remove("is-idle");
     box.innerHTML =
       '<div class="gs-name"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gs-title" title="' + ctx.escapeHtml(q.name) + '">' + ctx.escapeHtml(ctx.shortName ? ctx.shortName(q.name) : q.name) + "</span></div>" +
-      '<div class="gs-meta">' + ctx.escapeHtml(q.t) + " \u00b7 " + ctx.cavHtml(chName(q.ch)) + " \u00b7 " + (q.exp ? "experimental structure" : q.rk === 1 ? "dominant pose" : "second pose (bimodal)") + "</div>" +
+      '<div class="gs-meta">' + ctx.escapeHtml(q.t) + " \u00b7 " + ctx.cavHtml(chName(q.ch)) + " \u00b7 " + (q.exp ? "experimental structure" : q.rk === 1 ? "dominant pose" : "pose 2 (bimodal)") + "</div>" +
       '<div class="gs-meta">' + ctx.escapeHtml(q.exp ? "PDB " + q.pdb + " \u00b7 " + q.res + " \u00c5 cryo-EM" : (q.site ? q.site + " \u00b7 " : "") + (q.s2 ? "docked with FlexPepDock" : "predicted with Boltz-2")) + "</div>" +
       '<div class="gs-actions"><button type="button" class="gs-open" id="gs-open">Open in the 3D viewer</button><button type="button" class="gs-clear" id="gs-clear">Clear</button></div>';
     $("gs-open").addEventListener("click", () => ctx.openPose(q.id));
@@ -658,7 +658,7 @@
       .sort((a, b) => a.t.localeCompare(b.t) || a.ch.localeCompare(b.ch) || Number(a.exp) - Number(b.exp));
     box.scrollTop = 0;
     box.innerHTML = items
-      .map((q) => '<button type="button" class="gl-row" data-id="' + ctx.escapeHtml(q.id) + '" aria-pressed="' + (G.pinned && q.t === G.pinned.t && q.ch === G.pinned.ch && q.exp === G.pinned.exp ? "true" : "false") + '"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gl-name"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + '</span><span class="gl-meta">' + (multi ? q.ch.replace(/^Cav/, "") : "") + (q.exp ? (multi ? " \u00b7 " : "") + "PDB " + q.pdb : "") + "</span></button>")
+      .map((q) => '<button type="button" class="gl-row" title="' + ctx.escapeHtml(q.t + " " + q.name) + '" data-id="' + ctx.escapeHtml(q.id) + '" aria-pressed="' + (G.pinned && q.t === G.pinned.t && q.ch === G.pinned.ch && q.exp === G.pinned.exp ? "true" : "false") + '"><span class="gt-dot" style="background:' + q.color + '"></span><span class="gl-name"><b>' + ctx.escapeHtml(q.t) + "</b> " + ctx.escapeHtml(q.name) + '</span><span class="gl-meta">' + (multi ? q.ch.replace(/^Cav/, "") : "") + (q.exp ? (multi ? " \u00b7 " : "") + "Experimental \u00b7 " + q.pdb : "") + "</span></button>")
       .join("");
     markList(true);
   }

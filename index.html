@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Human CaV Peptide Toxin Structural Atlas</title>
+  <title>CaV Toxin Atlas · Structural models of peptide toxins on CaV channels</title>
   <meta name="description" content="Interactive 3D atlas of toxin–channel complexes across human CaV1.1–3.3 voltage-gated calcium channels, oriented in a shared membrane frame." />
-  <meta property="og:title" content="Human CaV Peptide Toxin Structural Atlas" />
+  <meta property="og:title" content="CaV Toxin Atlas · Structural models of peptide toxins on CaV channels" />
   <meta property="og:description" content="Explore Boltz-2 and FlexPepDock toxin–channel complexes across human CaV1.1–3.3, in a shared membrane frame." />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#18181b" />
@@ -75,8 +75,8 @@
           <button type="button" class="globe-pause-mini" id="globe-pause-mini" aria-pressed="true" aria-label="Pause the rotation" title="Pause the rotation"></button>
         </div>
         <div class="globe-captions">
-          <p class="globe-legend-cap">Each dot is one pose, colored by its toxin &middot; &#9650; second pose &middot; &#9632; experimental structure</p>
-          <p class="globe-hint">Drag to rotate &middot; Hover a dot for details &middot; Pick a channel to list its toxins</p>
+          <p class="globe-legend-cap">Each marker is one pose, colored by its toxin &middot; &#9650; pose 2 &middot; &#9632; experimental structure</p>
+          <p class="globe-hint">Drag to rotate &middot; Hover a marker for details &middot; Pick a channel to list its toxins</p>
         </div>
       </div>
       <aside class="globe-side welcome-side" aria-label="Pick a channel and a toxin">
@@ -160,7 +160,7 @@
       <div class="overview-section-header pipeline-header">
         <div>
           <h3 class="overview-section-title" id="pipeline-title">The modeling framework</h3>
-          <p class="overview-section-sub">How each complex is built. Six steps take a curated toxin sequence to a docked pose, with a loop back to <a href="https://doi.org/10.1101/2025.06.14.659707" target="_blank" rel="noopener">Boltz-2</a> when the seeds do not converge. Steps 1–4 produce the predicted poses and steps 5–6 the docked poses, with <a href="https://pubmed.ncbi.nlm.nih.gov/20455260/" target="_blank" rel="noopener">FlexPepDock</a>. Tap or point at a step for its details, and run it yourself in Colab.</p>
+          <p class="overview-section-sub">How each complex is built. Six steps take a curated toxin sequence to predicted poses and, for selected ones, docked poses, with a loop back to <a href="https://doi.org/10.1101/2025.06.14.659707" target="_blank" rel="noopener">Boltz-2</a> when the seeds do not converge. Steps 1–4 produce the predicted poses and steps 5–6 dock selected ones with <a href="https://pubmed.ncbi.nlm.nih.gov/20455260/" target="_blank" rel="noopener">FlexPepDock</a>. Tap or point at a step for its details, and run it yourself in Colab.</p>
           <p class="pipeline-draft">Methods are being finalized; details may change.</p>
         </div>
       </div>
@@ -174,7 +174,7 @@
       <div class="pipeline-wrap" id="pipeline-wrap">
         <div class="pipeline-scroller">
           <div class="pipeline-stage" id="pipeline-stage">
-            <img src="assets/figures/cav-toxin-pipeline.svg?v=20261227b" width="1227" height="636" alt="Flow diagram of the six-step modeling framework. A curated toxin input is folded alone or taken from an experimental structure to make a template. Boltz-2 then predicts the complex with the channel scaffold and glycans. Models are QC-filtered and clustered, with a loop back to Boltz-2 if they have not converged. The medoid is relaxed and docked with FlexPepDock, and a funnel that passes gives the docked pose." loading="lazy" />
+            <img src="assets/figures/cav-toxin-pipeline.svg?v=20261231a" width="1227" height="636" alt="Flow diagram of the six-step modeling framework. A curated toxin input is folded alone or taken from an experimental structure to make a template. Boltz-2 then predicts the complex with the channel scaffold and glycans. Models are QC-filtered and clustered, with a loop back to Boltz-2 if they have not converged. The medoid is relaxed and docked with FlexPepDock, and a funnel that passes gives the docked pose." loading="lazy" />
           </div>
         </div>
         <div class="pipeline-card" id="pipeline-card" role="region" aria-label="Step details" hidden></div>
@@ -608,7 +608,7 @@
   </footer>
 
   <script src="js/soft_look.js?v=20261228g"></script>
-  <script src="js/globe.js?v=20261231g"></script>
-  <script src="js/app.js?v=20261231o"></script>
+  <script src="js/globe.js?v=20261231h"></script>
+  <script src="js/app.js?v=20261231q"></script>
 </body>
 </html>
