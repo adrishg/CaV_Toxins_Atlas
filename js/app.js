@@ -353,6 +353,59 @@
     return poseObj.channel + cSuffix + vTag + (poseObj.site_label ? " · " + poseObj.site_label : "");
   }
 
+  // The small tag on a toxin in the viewer: its name and the channel it sits on ("Calciseptine · CaV1.4"),
+  // with "pose 2" for a second pose, so overlaid poses can be told apart without relying on color alone.
+  function toxinTagText(p) {
+    const ch = String(p.channel || "").replace("Cav", "CaV");
+    if (p.is_exp) return "Cryo-EM " + (p.pdb_id || "") + " · " + ch;
+    const name = shortToxinName(p.toxin_name) || p.toxin_id || "";
+    const where = p.isoform_label ? ch + " " + p.isoform_label : ch + (p.cluster_rank > 1 ? " (pose " + p.cluster_rank + ")" : "");
+    const variant = p.complex_id && p.complex_id.includes("__onetemplate") ? " · 1 template" : "";
+    return name + " · " + where + variant;
+  }
+
+  // White text on dark tags, dark text on the light pastel ones.
+  function tagFontColor(hex) {
+    if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return "#ffffff";
+    const n = parseInt(hex.slice(1), 16);
+    const lum = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    return lum > 0.62 ? "#18181b" : "#ffffff";
+  }
+
+  // Put one tag above the highest C-alpha of a toxin chain. A tag is about 2.2 A wide per letter and 6 A tall on screen
+  // at the default zoom, so when it would sit on an earlier one it moves sideways first and up second, which keeps the
+  // stack inside the canvas.
+  function addToxinTag(viewer, model, text, color, placed) {
+    const ca = model.selectedAtoms({ chain: "A", atom: "CA" });
+    if (!ca || !ca.length) return;
+    let top = ca[0];
+    for (const a of ca) if (a.z > top.z) top = a;
+    const w = text.length * 2.2 + 4;
+    let spot = null;
+    for (const dz of [0, 7, -9, 14, -16]) {
+      for (const dx of [0, 60, -60]) {
+        const x = top.x + dx;
+        const z = top.z + 2.2 + dz;
+        if (!placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.z - z) < 6.5)) {
+          spot = { x, y: top.y, z, w };
+          break;
+        }
+      }
+      if (spot) break;
+    }
+    if (!spot) spot = { x: top.x, y: top.y, z: top.z + 2.2 + 21, w };
+    placed.push(spot);
+    viewer.addLabel(text, {
+      position: { x: spot.x, y: spot.y, z: spot.z },
+      backgroundColor: color,
+      backgroundOpacity: 0.92,
+      fontColor: tagFontColor(color),
+      fontSize: 11,
+      borderRadius: 4,
+      padding: 3,
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Initialization
   // -------------------------------------------------------------------------
@@ -1833,25 +1886,9 @@
     drawDisulfideBonds(viewer, pModel, { chain: "A" }, 0.3);
     state.ptms = stylePtms(pModel, { chain: "A" }, 0.2);
 
-    // Clean tag for the primary toxin at its highest-z CA atom
-    const toxCaAtoms = pModel.selectedAtoms({ chain: "A", atom: "CA" });
-    if (toxCaAtoms && toxCaAtoms.length) {
-      let topAtom = toxCaAtoms[0];
-      for (const a of toxCaAtoms) {
-        if (a.z > topAtom.z) topAtom = a;
-      }
-      const shortToxName = (pose.toxin_name || "").split("(")[0].split("/")[0].trim();
-      const toxTagText = pose.toxin_id + (shortToxName ? " · " + shortToxName : "");
-      viewer.addLabel(toxTagText, {
-        position: { x: topAtom.x, y: topAtom.y, z: topAtom.z + 2.2 },
-        backgroundColor: primaryToxinColor,
-        backgroundOpacity: 0.92,
-        fontColor: "#ffffff",
-        fontSize: 11,
-        borderRadius: 4,
-        padding: 3,
-      });
-    }
+    // Tags: the primary toxin first, then one for each overlaid pose
+    const tagsPlaced = [];
+    addToxinTag(viewer, pModel, toxinTagText(pose), primaryToxinColor, tagsPlaced);
 
     // Highlight T059 (or spotlight-specified) membrane-inserting hairpin residues when membrane plane is active
     if (state.showMembrane && cData && cData.toxin_residues) {
@@ -1907,6 +1944,7 @@
       styleDisulfides(oModel, { chain: "A" }, 0.26);
       drawDisulfideBonds(viewer, oModel, { chain: "A" }, 0.26);
       stylePtms(oModel, { chain: "A" }, 0.18);
+      addToxinTag(viewer, oModel, toxinTagText(oPose), oColor, tagsPlaced);
     }
 
     // 4. Optional Interface Contacts (< 4.5 A) Ball-and-Stick & Dashed Lines
