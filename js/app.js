@@ -172,7 +172,7 @@
     a2d: "\u03b12\u03b4-1: the auxiliary subunit is predicted together with \u03b11 and the toxin. On CaV1 and CaV2 channels every pose is also checked for a steric clash with the experimental \u03b12\u03b4-1.",
     predicted: "Predicted: a Boltz-2 model of the toxin on the channel that converged across seeds. Docked poses are predicted poses too, so this group includes them. Some predicted poses were also docked but did not pass the docking criteria, so they keep this label; their scores are shown in the pose details.",
     docked: "Docked: a predicted pose refined with Rosetta FlexPepDock whose docking funnel passed (interface RMSD of 2 \u00c5 or less and interface score of \u221215 REU or lower). The structure shown is the top-ranked docked pose (ASBS rank 1).",
-    strong: "Strong funnel: a docked pose whose interface score is \u221240 REU or lower, with an interface RMSD of 2 \u00c5 or less.",
+    strong: "Strong funnel: a docked pose whose interface score is \u221240 REU or lower, with an interface RMSD of 2 \u00c5 or less. It means the selected docking models stay close to the starting pose under these criteria; it does not show that the pose is correct or that the toxin binds.",
   };
 
   function termHtml(key, label) {
@@ -2550,10 +2550,10 @@
 
     const basis = modeledBasis(pose);
     const kvRows = [
-      ["Binding site", escapeHtml(basis.detailed_site || basis.site_label || "--")],
-      ["Animal / Source", escapeHtml(tMeta.animal_group || pose.animal_group || "--")],
+      ["Modeled site", escapeHtml(basis.detailed_site || basis.site_label || "--")],
+      ["Animal source", escapeHtml(tMeta.animal_group || pose.animal_group || "--")],
       ["PTMs", escapeHtml(tMeta.ptms || "None")],
-      ["Family / Fold", escapeHtml(tMeta.family_fold || tMeta.fold_superfamily || "--")],
+      ["Structural fold", escapeHtml(tMeta.fold_superfamily || tMeta.family_fold || "--")],
       ["Active subtypes", escapeHtml(String(tMeta.confirmed_subtypes || "--").replace(/\bCav/g, "CaV"))],
       ["Evidence tier", escapeHtml(tMeta.evidence_tier_full || "--")],
     ];
@@ -3087,7 +3087,7 @@
     const sameFoldMap = new Map();
     for (const p of state.atlas.poses || []) {
       if (p.toxin_id === pose.toxin_id) continue;
-      if (p.fold_superfamily === basis.fold_superfamily || p.scaffold_group === basis.scaffold_group) {
+      if (p.fold_superfamily === basis.fold_superfamily) {
         const prev = sameFoldMap.get(p.toxin_id);
         if (!prev || (p.med10_I_sc ?? 999) < (prev.med10_I_sc ?? 999)) {
           sameFoldMap.set(p.toxin_id, p);
@@ -3427,7 +3427,7 @@
             if (!c) return "<td></td>";
             const [chem, mapped, blocked, call, div] = c;
             const alpha = 0.06 + 0.8 * chem;
-            const tip = (sel.calls[call] || "") + " · contact chemistry " + chem.toFixed(2) + " · " + Math.round(mapped * 100) + "% of contacts mapped" + (blocked ? " · alpha2delta would clash" : "") + (div ? " · differences: " + div : "");
+            const tip = callLabel(sel.calls[call] || "") + " · contact chemistry " + chem.toFixed(2) + " · " + Math.round(mapped * 100) + "% of contacts mapped" + (blocked && call !== 4 ? " · possible clash with the reference α2δ-1" : "") + (div ? " · differences: " + div : "");
             return (
               '<td class="sel-cell' + (call === 0 ? " is-ref" : "") + (blocked ? " is-blocked" : "") + '" style="background-color:rgba(114,31,129,' + alpha.toFixed(2) + ");color:" + (alpha > 0.5 ? "#fff" : "#27272a") + '" title="' + escapeHtml(tip) + '">' +
               chem.toFixed(2) + (blocked ? "<sup>α2δ</sup>" : "") + "</td>"
@@ -3531,7 +3531,7 @@
       const c = rec.row[ch];
       if (!c) return "";
       const [chem, mapped, blocked, call] = c, a = 0.06 + 0.8 * chem;
-      const tip = (sel.calls[call] || "") + " \u00b7 contact chemistry " + chem.toFixed(2) + " \u00b7 " + Math.round(mapped * 100) + "% of contacts mapped" + (blocked ? " \u00b7 alpha2delta would clash" : "");
+      const tip = callLabel(sel.calls[call] || "") + " \u00b7 contact chemistry " + chem.toFixed(2) + " \u00b7 " + Math.round(mapped * 100) + "% of contacts mapped" + (blocked && call !== 4 ? " \u00b7 possible clash with the reference \u03b12\u03b4-1" : "");
       return '<span class="sel-strip-col"><i>' + ch.replace("Cav", "") + '</i><b class="sel-strip-cell' + (call === 0 ? " is-ref" : "") + '" style="background-color:rgba(114,31,129,' + a.toFixed(2) + ");color:" + (a > 0.5 ? "#fff" : "#27272a") + '" title="' + escapeHtml(tip) + '">' + chem.toFixed(2) + "</b></span>";
     }).join("");
     const LIT = { active: "active", partial: "weak", inactive: "inactive", reported: "reported" };
@@ -3754,9 +3754,11 @@
         '<p class="sel-bench-note">' + hits + " agree, " + (b.directional - hits) + " do not. Some negative controls are curated by hand.</p>" +
       "</div>";
     const sum = document.getElementById("sel-bench-sum");
-    if (sum) sum.textContent = "AUC " + b.auc_score.toFixed(2) + " on " + (b.labeled_active + b.labeled_inactive) + " labeled pairs \u00b7 the direction agrees in " + hits + " of " + b.directional + " contrasts (" + pct(b.direction_accuracy) + ")";
+    if (sum) sum.textContent = "AUC " + b.auc_score.toFixed(2) + " (" + b.auc_refit.toFixed(2) + " on unseen toxins) on " + (b.labeled_active + b.labeled_inactive) + " labeled pairs \u00b7 the direction agrees in " + hits + " of " + b.directional + " contrasts (" + pct(b.direction_accuracy) + ")";
     box.hidden = false;
   }
+
+  const callLabel = (s) => String(s).replace("Sterically occluded (alpha2delta)", "Potential clash with the reference α2δ-1");
 
   // Hovering an arc, a Cys tile or a bridge chip highlights the same bridge everywhere in the container.
   function linkBridgeHover(root) {
@@ -4951,7 +4953,7 @@
       text: "Each substitution scores 1.0 for the same residue, 0.6 for the same kind of residue, and 0 for a different kind, an opposite charge or a gap. The score of a channel is the mean over its contacts. A channel is called compatible only with a score of at least 0.75 and no charge flip.",
       none: "Not set up to run in Colab yet." },
     { id: "steric", k: "Step 3 check", t: "α2δ-1 steric check", box: [518.2, 540.6, 708.7, 581.1],
-      text: "On the high-voltage-activated channels (CaV1 and CaV2), the toxin is also checked against the experimental α2δ-1 for a steric clash. A clash gives the call \u201cSterically occluded\u201d." },
+      text: "On the high-voltage-activated channels (CaV1 and CaV2), the toxin is also checked against the experimental α2δ-1 for a steric clash. A clash gives the call \u201cPotential clash with the reference \u03b12\u03b4-1\u201d. It is a geometric check against one experimental structure, not a demonstration that the site is blocked." },
     { id: "poses", k: "Step 4", t: "Multi-channel poses", box: [757.8, 127.2, 954.0, 516.3],
       go: [{ label: "See where T014 lands", hash: "#toxin=T014" }],
       gh: "notebooks/09_same_toxin_across_channels.ipynb", ghLabel: "Same-toxin notebook (GitHub)",

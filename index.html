@@ -76,7 +76,7 @@
         </div>
         <div class="globe-captions">
           <p class="globe-legend-cap">Each marker is one pose, colored by its toxin &middot; &#9650; pose 2 &middot; &#9632; experimental structure</p>
-          <p class="globe-hint">Drag to rotate &middot; Hover a marker for details &middot; Pick a channel to list its toxins</p>
+          <p class="globe-hint">A marker sits in the direction of its toxin from the channel center &middot; Drag to rotate &middot; Hover for details</p>
         </div>
       </div>
       <aside class="globe-side welcome-side" aria-label="Pick a channel and a toxin">
@@ -221,7 +221,7 @@
       </div>
       <details class="sel-details">
         <summary>How the calls are made</summary>
-        <p><b>Likely compatible:</b> at least 85% of the contacts map, the mean score is at least 0.75, the critical-contact score is at least 0.65, there are no charge flips, and the toxin does not clash with &alpha;<sub>2</sub>&delta; on that channel. <b>Possible / partial:</b> at least 70% map and the mean score is at least 0.45. <b>Low compatibility:</b> anything below that. A low score does not show that a toxin is selective: it could bind in another orientation or at another site. <b>Sterically occluded:</b> the toxin would clash with &alpha;<sub>2</sub>&delta; on that channel. The channel the pose was modeled on is the reference.</p>
+        <p><b>Likely compatible:</b> at least 85% of the contacts map, the mean score is at least 0.75, the critical-contact score is at least 0.65, there are no charge flips, and the toxin does not clash with &alpha;<sub>2</sub>&delta; on that channel. <b>Possible / partial:</b> at least 70% map and the mean score is at least 0.45. <b>Low compatibility:</b> anything below that. A low score does not show that a toxin is selective: it could bind in another orientation or at another site. <b>Potential clash with &alpha;<sub>2</sub>&delta;:</b> the pose overlaps the reference &alpha;<sub>2</sub>&delta;-1 structure on that channel. This is a geometric check, not proof that the site is blocked. The channel the pose was modeled on is the reference.</p>
         <p>The calls are read together with the direct comparison of the poses of the same toxin on several channels: a toxin can keep the same site or switch site (about 45&nbsp;&Aring; apart in the figure), and the calls alone do not show that.</p>
       </details>
 
@@ -609,6 +609,6 @@
 
   <script src="js/soft_look.js?v=20261228g"></script>
   <script src="js/globe.js?v=20261231h"></script>
-  <script src="js/app.js?v=20261231x"></script>
+  <script src="js/app.js?v=20270101c"></script>
 </body>
 </html>
