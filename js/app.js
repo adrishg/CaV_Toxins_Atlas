@@ -19,6 +19,14 @@
     "EXP": "#2D3748",
   };
 
+  // Channel tints for comparing poses in the viewer: the same hues as the channel palette, but lighter and spread apart
+  // so that no dark navy sits beside a mid blue (closest pair dE 10 or more, checked for red-green color blindness).
+  const CHANNEL_TINT = {
+    "Cav1.1": "#3F63C9", "Cav1.2": "#4E92E6", "Cav1.3": "#79B0EE", "Cav1.4": "#9DBDEB",
+    "Cav2.1": "#12948F", "Cav2.2": "#27BCC8", "Cav2.3": "#74D3C2",
+    "Cav3.1": "#2F9E62", "Cav3.2": "#5FC276", "Cav3.3": "#9DD47A",
+  };
+
   // Channel coloring: cool pastels (blue, teal, green, sand) so they never compete with the magma toxins (no pink, no purple).
   // VSD-I..IV share the tint of repeats I..IV, so one color always means one repeat; the pore is a light slate.
   const REPEAT_COLORS = {
@@ -331,13 +339,35 @@
     return "badge-unconv";
   }
 
+  // One toxin on several channels is told apart by channel tint; once a different toxin is added, every pose takes its toxin color.
+  function lightenHex(hex, f) {
+    const c = hex.replace("#", "");
+    const mix = (i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - f) + 255 * f).toString(16).padStart(2, "0");
+    return "#" + mix(0) + mix(2) + mix(4);
+  }
+
+  function overlayColorMode() {
+    const prim = state.allPosesById.get(state.activePoseId);
+    if (!prim) return "channel";
+    for (const id of state.overlayIds) {
+      const o = state.allPosesById.get(id);
+      if (o && !o.is_exp && o.toxin_id !== prim.toxin_id) return "toxin";
+    }
+    return "channel";
+  }
+
   function overlayColorForPose(poseObj) {
     if (!poseObj) return "#721f81";
     if (poseObj.is_exp) return ISOFORM_DISPLAY_HEX.EXP;
+    if (overlayColorMode() === "toxin" && poseObj.hex_code) {
+      // the same toxin on several channels keeps its color, each further pose a little lighter
+      const same = [state.activePoseId, ...state.overlayIds].filter((id) => (state.allPosesById.get(id) || {}).toxin_id === poseObj.toxin_id);
+      return lightenHex(poseObj.hex_code, Math.max(0, same.indexOf(poseObj.pose_id)) * 0.24);
+    }
     if (poseObj.isoform && ISOFORM_DISPLAY_HEX[poseObj.isoform]) {
       return ISOFORM_DISPLAY_HEX[poseObj.isoform];
     }
-    return ISOFORM_DISPLAY_HEX[poseObj.channel] || poseObj.hex_code || "#721f81";
+    return CHANNEL_TINT[poseObj.channel] || ISOFORM_DISPLAY_HEX[poseObj.channel] || poseObj.hex_code || "#721f81";
   }
 
   function overlayShortLabel(poseObj) {
@@ -382,24 +412,29 @@
     for (const a of ca) if (a.z > top.z) top = a;
     const w = text.length * 2.2 + 4;
     let spot = null;
-    for (const dz of [0, 7, -9, 14, -16]) {
+    for (const dz of [0, 8.5, -10.5, 17, -19, 25.5, -27.5, 34]) {
       for (const dx of [0, 60, -60]) {
         const x = top.x + dx;
         const z = top.z + 2.2 + dz;
-        if (!placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.z - z) < 6.5)) {
+        if (!placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.z - z) < 8)) {
           spot = { x, y: top.y, z, w };
           break;
         }
       }
       if (spot) break;
     }
-    if (!spot) spot = { x: top.x, y: top.y, z: top.z + 2.2 + 21, w };
+    if (!spot) spot = { x: top.x, y: top.y, z: top.z + 2.2 + 42, w };
     placed.push(spot);
+    // Translucent so a crowded stack stays readable; text color is chosen on the tint as it looks over the white viewer.
+    const alpha = 0.66;
+    const n = parseInt((color || "#888888").slice(1), 16);
+    const mix = (c) => Math.round(c * alpha + 255 * (1 - alpha)).toString(16).padStart(2, "0");
+    const seen = "#" + mix(n >> 16) + mix((n >> 8) & 255) + mix(n & 255);
     viewer.addLabel(text, {
       position: { x: spot.x, y: spot.y, z: spot.z },
       backgroundColor: color,
-      backgroundOpacity: 0.92,
-      fontColor: tagFontColor(color),
+      backgroundOpacity: alpha,
+      fontColor: tagFontColor(seen),
       fontSize: 11,
       borderRadius: 4,
       padding: 3,
@@ -2361,14 +2396,19 @@
     const chipsEl = document.getElementById("overlay-chips");
     const companions = getCompanionPosesForToxin(pose);
 
+    // Poses of other toxins added from the Relational explorer join the list after this toxin's own poses.
+    const own = new Set(companions.map((c) => c.pose_id));
+    const extras = Array.from(state.overlayIds).filter((id) => !own.has(id) && state.allPosesById.has(id)).map((id) => state.allPosesById.get(id));
+    companions.push(...extras);
+
     if (companions.length <= 1) {
       chipsEl.innerHTML =
-        '<span style="font-size:11.5px;color:var(--ink-muted);">Single converged channel pose in this release</span>';
+        '<span style="font-size:11.5px;color:var(--ink-muted);">Add poses with + in the Relational explorer below</span>';
       strip.style.display = "flex";
       return;
     }
 
-    const otherIds = companions.filter((c) => c.pose_id !== pose.pose_id && !c.is_splice).map((c) => c.pose_id);
+    const otherIds = companions.filter((c) => c.pose_id !== pose.pose_id && !c.is_splice && own.has(c.pose_id)).map((c) => c.pose_id);
     const allActive = otherIds.length > 0 && otherIds.every((id) => state.overlayIds.has(id));
 
     let html = "";
@@ -2394,10 +2434,11 @@
         "</button>";
     }
 
-    if (otherIds.length > 1) {
+    if (otherIds.length > 1 || extras.length) {
+      const clearing = allActive || extras.length > 0;
       html +=
         '<button type="button" class="btn-tool" id="chip-toggle-all-overlays" style="margin-left:4px;">' +
-        (allActive ? "Clear overlays" : "Overlay all (" + otherIds.length + ")") +
+        (clearing ? "Clear (" + state.overlayIds.size + ")" : "Overlay all (" + otherIds.length + ")") +
         "</button>";
     }
 
@@ -2417,7 +2458,7 @@
     const toggleAllBtn = document.getElementById("chip-toggle-all-overlays");
     if (toggleAllBtn) {
       toggleAllBtn.addEventListener("click", async () => {
-        const nextSet = allActive ? new Set() : new Set(otherIds);
+        const nextSet = allActive || extras.length ? new Set() : new Set(otherIds);
         await toggleOverlaysInPlace(nextSet);
       });
     }
@@ -2449,6 +2490,22 @@
     state.viewer.setView(savedView);
     state.viewer.render();
     renderOverlayStrip(pose);
+    refreshRelAddButtons();
+  }
+
+  // The + beside each Relational explorer chip adds that pose to the viewer above (same viewer, no second window).
+  function refreshRelAddButtons() {
+    document.querySelectorAll(".rel-add[data-rel-add]").forEach((b) => {
+      const id = b.getAttribute("data-rel-add");
+      const primary = id === state.activePoseId;
+      const on = primary || state.overlayIds.has(id);
+      b.classList.toggle("on", on);
+      b.disabled = primary;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.setAttribute("aria-label", (primary ? "Open in the viewer" : on ? "Remove from the viewer comparison" : "Compare in the viewer") + ": " + (b.getAttribute("data-rel-label") || id));
+      b.title = primary ? "This pose is open in the viewer" : on ? "Remove from the comparison" : "Compare in the viewer";
+      b.textContent = primary ? "\u2713" : on ? "\u2212" : "+";
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -3099,14 +3156,14 @@
       .slice(0, 12);
 
     function relChipHtml(p, showChannel) {
-      const col = showChannel ? ISOFORM_DISPLAY_HEX[p.channel] || "#475569" : p.hex_code || "#721f81";
+      const col = showChannel ? CHANNEL_TINT[p.channel] || ISOFORM_DISPLAY_HEX[p.channel] || "#475569" : p.hex_code || "#721f81";
       const cTag = p.cluster_rank && p.cluster_rank > 1 ? " (pose " + p.cluster_rank + ")" : "";
       const label = showChannel
         ? p.channel.replace("Cav", "CaV") + cTag + " · " + (p.site_label || "")
         : p.toxin_id + " " + shortToxinName(p.toxin_name) + " (" + p.channel.replace("Cav", "CaV") + cTag + ")";
       const isc = p.med10_I_sc != null ? " " + formatNum(p.med10_I_sc, 1) : "";
       return (
-        '<button type="button" class="rel-chip" data-rel-pose="' +
+        '<span class="rel-chip-group"><button type="button" class="rel-chip" data-rel-pose="' +
         escapeHtml(p.pose_id) +
         '">' +
         '<span class="hud-dot" style="background:' +
@@ -3116,7 +3173,8 @@
         formatCaVHtml(escapeHtml(label)) +
         "</span>" +
         (isc ? '<span class="rel-isc">' + escapeHtml(isc) + "</span>" : "") +
-        "</button>"
+        "</button>" +
+        '<button type="button" class="rel-add" data-rel-add="' + escapeHtml(p.pose_id) + '" data-rel-label="' + escapeHtml(p.toxin_id + " " + p.channel.replace("Cav", "CaV")) + '">+</button></span>'
       );
     }
 
@@ -3163,6 +3221,18 @@
         document.querySelector(".viewer-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       });
     });
+    wrap.querySelectorAll(".rel-add[data-rel-add]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-rel-add");
+        if (id === state.activePoseId) return;
+        const next = new Set(state.overlayIds);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        btn.disabled = true;
+        await toggleOverlaysInPlace(next);
+      });
+    });
+    refreshRelAddButtons();
   }
 
   // -------------------------------------------------------------------------
@@ -3968,11 +4038,10 @@
       });
     }
 
-    // Build interactive horizontal phylogenetic tree
+    // Phylogenetic tree: the leaves are the channel buttons, the branches are drawn from data/phylo.json so their
+    // lengths are real protein distances (see scripts/export_phylo.py). Leaves keep the order of chFamilies.
     treeEl.innerHTML =
-      '<div class="phylo-tree">' +
-      '<div class="phylo-root-col"><div class="phylo-root-node">Human Ca<sub>V</sub>1–3</div></div>' +
-      '<div class="phylo-branches-col">' +
+      '<div class="phylo-tree"><div class="phylo-leaves">' +
       chFamilies
         .map((grp) => {
           const leaves = grp.channels
@@ -3981,45 +4050,22 @@
               const s2 = poses.filter((p) => p.is_stage2).length;
               const col = ISOFORM_DISPLAY_HEX[ch] || "#334155";
               return (
-                '<button type="button" class="tree-leaf-node" data-tree-ch="' +
-                escapeHtml(ch) +
-                '" style="--node-col:' +
-                escapeHtml(col) +
-                ';">' +
-                '<span class="tree-leaf-dot" style="background:' +
-                escapeHtml(col) +
-                '"></span>' +
-                '<span class="tree-leaf-name">' +
-                formatCaVHtml(escapeHtml(ch.replace("Cav", "CaV"))) +
-                "</span>" +
-                '<span class="tree-leaf-meta">' +
-                poses.length +
-                " predicted (" +
-                s2 +
-                " docked)</span>" +
+                '<button type="button" class="tree-leaf-node" data-tree-ch="' + escapeHtml(ch) + '" style="--node-col:' + escapeHtml(col) + ';">' +
+                '<span class="tree-leaf-dot" style="background:' + escapeHtml(col) + '"></span>' +
+                '<span class="tree-leaf-name">' + formatCaVHtml(escapeHtml(ch.replace("Cav", "CaV"))) + "</span>" +
+                '<span class="tree-leaf-meta">' + poses.length + " predicted (" + s2 + " docked)</span>" +
                 "</button>"
               );
             })
             .join("");
-
-          return (
-            '<div class="phylo-clade-row">' +
-            '<div class="phylo-clade-node" style="border-left:3px solid ' +
-            escapeHtml(grp.color) +
-            ';">' +
-            formatCaVHtml(escapeHtml(grp.title)) +
-            "</div>" +
-            '<div class="phylo-leaves-col">' +
-            leaves +
-            "</div></div>"
-          );
+          return '<div class="phylo-fam"><div class="phylo-fam-title" style="color:' + escapeHtml(grp.color) + ';">' + formatCaVHtml(escapeHtml(grp.title)) + "</div>" + leaves + "</div>";
         })
         .join("") +
-      "</div></div>";
+      '</div></div><p class="phylo-note"><span class="phylo-hva-note">HVA: high-voltage-activated; LVA: low-voltage-activated. </span>Branch lengths show how different the channels are in their transmembrane core (protein distance); the bar is 0.1.</p>';
 
     const drawPhyloTree = (el) => {
       const wrap = el.querySelector(".phylo-tree");
-      if (!wrap) return;
+      if (!wrap || !state.phylo) return;
       const wr = wrap.getBoundingClientRect();
       if (wr.width === 0) return;
       let svg = wrap.querySelector("svg.phylo-lines");
@@ -4030,31 +4076,64 @@
       }
       svg.setAttribute("width", wr.width);
       svg.setAttribute("height", wr.height);
-      const rel = (node) => {
-        const b = node.getBoundingClientRect();
-        return { l: b.left - wr.left, r: b.right - wr.left, cy: (b.top + b.bottom) / 2 - wr.top };
-      };
-      const paths = [];
-      const root = rel(wrap.querySelector(".phylo-root-node"));
-      const clades = Array.from(wrap.querySelectorAll(".phylo-clade-node")).map(rel);
-      if (!clades.length) return;
-      const xTrunk = (root.r + clades[0].l) / 2;
-      paths.push("M" + root.r + " " + root.cy + " H" + xTrunk);
-      const cys = clades.map((c) => c.cy);
-      paths.push("M" + xTrunk + " " + Math.min(...cys) + " V" + Math.max(...cys));
-      clades.forEach((c) => paths.push("M" + xTrunk + " " + c.cy + " H" + c.l));
-      Array.from(wrap.querySelectorAll(".phylo-clade-row")).forEach((row, i) => {
-        const c = clades[i];
-        const leaves = Array.from(row.querySelectorAll(".tree-leaf-node")).map(rel);
-        if (!leaves.length) return;
-        const xLeaf = (c.r + leaves[0].l) / 2;
-        paths.push("M" + c.r + " " + c.cy + " H" + xLeaf);
-        const ys = leaves.map((l) => l.cy);
-        paths.push("M" + xLeaf + " " + Math.min(...ys) + " V" + Math.max(...ys));
-        leaves.forEach((l) => paths.push("M" + xLeaf + " " + l.cy + " H" + l.l));
+      const leafAt = {};
+      wrap.querySelectorAll(".tree-leaf-node").forEach((n) => {
+        const b = n.getBoundingClientRect();
+        leafAt[n.getAttribute("data-tree-ch")] = { l: b.left - wr.left, cy: (b.top + b.bottom) / 2 - wr.top };
       });
-      svg.innerHTML = paths.map((d) => '<path d="' + d + '"/>').join("");
+      const rank = Object.fromEntries(Object.keys(leafAt).map((c, i) => [c, i]));
+      const tips = (n) => (n.kids.length ? n.kids.flatMap(tips) : [n.name]);
+      // Keep the branching of the tree but put the children in the order of the buttons, so no line crosses another.
+      const sorted = (n) => ({ ...n, kids: n.kids.map(sorted).sort((x, y) => Math.min(...tips(x).map((t) => rank[t])) - Math.min(...tips(y).map((t) => rank[t]))) });
+      const tree = sorted(state.phylo.tree);
+      const leftOfLeaves = Math.min(...Object.values(leafAt).map((r) => r.l));
+      const x0 = 4;
+      const xEnd = leftOfLeaves - 14;
+      let maxD = 0;
+      (function walk(n, d) {
+        d += n.len;
+        if (!n.kids.length) maxD = Math.max(maxD, d);
+        n.kids.forEach((k) => walk(k, d));
+      })(tree, 0);
+      const sc = (xEnd - x0) / maxD;
+      const paths = [];
+      const place = (n, d) => {
+        const x = x0 + (d + n.len) * sc;
+        if (!n.kids.length) {
+          const y = leafAt[n.name].cy;
+          paths.push('<path class="tip-ext" d="M' + x + " " + y + " H" + (leftOfLeaves - 3) + '"/>');
+          return { x, y };
+        }
+        const ks = n.kids.map((k) => place(k, d + n.len));
+        paths.push('<path d="M' + x + " " + ks[0].y + " V" + ks[ks.length - 1].y + '"/>');
+        ks.forEach((k) => paths.push('<path d="M' + x + " " + k.y + " H" + k.x + '"/>'));
+        return (n._p = { x, y: (ks[0].y + ks[ks.length - 1].y) / 2 });
+      };
+      const root = place(tree, 0);
+      // The tree is the human channels only, so the root says so (insect channels, if shown, would get their own tree).
+      // The two clades under the root are the high- and low-voltage-activated channels.
+      const [hva, lva] = tree.kids;
+      const lab = (pt, html, cls) => '<text class="node-label ' + cls + '" x="' + (pt.x + 6) + '" y="' + (pt.y + 3.5) + '">' + html + "</text>";
+      const human = 'Human Ca<tspan class="sub" dy="2.5">V</tspan><tspan dy="-2.5">s</tspan>';
+      // On a phone the tree is only about 40 px wide and the labels would sit under the buttons, so they are left out.
+      const labelled = xEnd - x0 >= 120;
+      el.classList.toggle("phylo-unlabelled", !labelled);
+      const nodeLabels = labelled ? lab(root, human, "root-label") + lab(hva._p, "HVA", "") + lab(lva._p, "LVA", "") : "";
+      // the branches of the root and of each child that leave a node are drawn by the parent; the root node has no stem
+      const barY = wr.height - 8;
+      paths.push('<path class="scale" d="M' + x0 + " " + barY + " H" + (x0 + 0.1 * sc) + '"/>');
+      svg.innerHTML = paths.join("") + nodeLabels + '<text class="scale-label" x="' + (x0 + 0.1 * sc + 6) + '" y="' + (barY + 3.5) + '">0.1</text>';
     };
+    if (!state.phylo && !state.phyloLoading) {
+      state.phyloLoading = true;
+      fetch("data/phylo.json")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          state.phylo = j;
+          drawPhyloTree(treeEl);
+        })
+        .catch(() => {});
+    }
     drawPhyloTree(treeEl);
     if (!treeEl._phyloRO && typeof ResizeObserver !== "undefined") {
       treeEl._phyloRO = new ResizeObserver(() => drawPhyloTree(treeEl));
@@ -4932,7 +5011,7 @@
       text: "The medoid of the dominant cluster is relaxed with OpenMM and docked with Rosetta FlexPepDock. A pose passes when its interface RMSD is 2 Å or less and its interface score is −15 REU or lower.",
       none: "This step has no Colab notebook." },
     { id: "weak", k: "If the funnel is weak", t: "Weak or flat funnel", box: [846.7, 525.6, 989.3, 568.8],
-      text: "A pose that fails the funnel is flagged or excluded.", none: "No notebook for this branch." },
+      text: "A pose that fails the funnel keeps the label Predicted. Its docking scores are still shown in the pose details.", none: "No notebook for this branch." },
     { id: "valid", k: "Step 6", t: "Docked pose", box: [1041.8, 140.8, 1200.2, 547.6],
     go: [{ label: "Open in the 3D viewer", hash: "#explorer" }], hf: true,
       text: "The ASBS rank-1 pose of a funnel that passes. These are the docked poses in the 3D Explorer, with the α1 in white, α2δ-1 in lilac and glycans shown." },
